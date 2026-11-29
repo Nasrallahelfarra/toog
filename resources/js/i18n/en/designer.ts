@@ -248,6 +248,7 @@ export const designer: typeof ar = {
         connect: 'Connect store',
         addCompetitors: 'Add competitors',
         loading: 'The designer is gathering your store data…',
+        ownerOnly: 'The store’s figures are shown to the store owner only.',
     },
 
     collection: {

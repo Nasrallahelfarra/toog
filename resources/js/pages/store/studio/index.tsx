@@ -137,7 +137,7 @@ type Props = {
     /** "Design like this" from the competitor radar. */
     designerPrefill: Prefill | null;
     /** Deferred: arrives after the first paint. */
-    insights?: Insights;
+    insights?: Insights | null;
     /** The free-idea look composer: image limits and whether this month's budget is used up. */
     look?: LookProps;
 };

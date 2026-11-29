@@ -30,7 +30,7 @@ export function DesignerWorkspace({
     designer: DesignerProps;
     collections: Collection[];
     openCollection: number | null;
-    insights: Insights | undefined;
+    insights: Insights | null | undefined;
     aiLive: boolean;
     initialPrefill?: Prefill | null;
 }) {

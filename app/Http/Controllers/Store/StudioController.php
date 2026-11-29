@@ -13,6 +13,7 @@ use App\Models\Product;
 use App\Models\ProductRecommendation;
 use App\Models\Store;
 use App\Models\Trend;
+use App\Services\Design\DesignEdits;
 use App\Services\Design\DesignService;
 use App\Services\Design\IdeaService;
 use App\Services\Design\Refinements;
@@ -20,12 +21,12 @@ use App\Services\Designer\DesignerInsights;
 use App\Support\Activity;
 use App\Support\CurrentStore;
 use App\Support\FashionVocabulary;
+use App\Support\StoreAccess;
 use App\Support\Vocabulary;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -37,12 +38,25 @@ use Inertia\Response;
  */
 class StudioController extends Controller
 {
+    /** Query keys that belong to the classic studio. */
+    private const CLASSIC = ['classic', 'mode', 'evaluation', 'recovery', 'refine', 'collection', 'since'];
+
     public function __construct(private readonly CurrentStore $current) {}
 
-    public function index(Request $request, DesignService $designs, IdeaService $ideas, DesignerInsights $insights): Response
+    public function index(Request $request, DesignService $designs, IdeaService $ideas, DesignerInsights $insights): Response|RedirectResponse
     {
         $store = $this->current->require();
         $source = null;
+
+        // The studio opens as a conversation. A link that names something of
+        // the classic studio (a tab, a product to modify, a design to edit, a
+        // collection, a workspace) still opens it.
+        if (config('mojo.studio_ui') === 'chat' && ! $request->hasAny(self::CLASSIC)) {
+            $prompt = $request->string('prompt')->limit(500)->toString()
+                ?: ($request->filled('inspire') ? self::inspirationPrompt(DesignerController::inspire($store, $request->string('inspire')->toString())) : null);
+
+            return to_route('store.studio.chat.index', array_filter(['prompt' => $prompt]));
+        }
 
         if ($request->integer('recovery')) {
             $recovery = ProductRecommendation::query()->where('store_id', $store->id)->where('status', 'completed')->findOrFail($request->integer('recovery'));
@@ -126,7 +140,8 @@ class StudioController extends Controller
             // "Design like this" from the competitor radar.
             'designerPrefill' => fn () => DesignerController::inspire($store, $request->string('inspire')->toString()),
             // Store intelligence for the designer's rail: loaded after the page.
-            'insights' => Inertia::defer(fn () => $insights->build($store)),
+            // It counts units and orders, which staff never see.
+            'insights' => Inertia::defer(fn () => app(StoreAccess::class)->isStaff() ? null : $insights->build($store)),
             // A prompt handed over from another page, e.g. a market trend.
             'prefillPrompt' => $request->string('prompt')->limit(500)->toString() ?: $inspiration,
             'source' => $source,
@@ -153,17 +168,7 @@ class StudioController extends Controller
                 ->orderByDesc('id')
                 ->take(8)
                 ->get()
-                ->map(fn (DesignRequest $r) => [
-                    ...$r->only(['id', 'type', 'title', 'prompt', 'category', 'output_type', 'aspect_ratio', 'variants_count', 'status', 'error', 'evaluation_id', 'created_at']),
-                    'designs' => $r->designs->map(fn (Design $d) => [...$this->design($d), 'variant' => $d->variant, 'view' => $d->view]),
-                    // A look's own pictures, how it is shown, and any image that failed.
-                    'images' => $r->images->map->present()->values(),
-                    'presentation' => $r->presentation,
-                    'failures' => $r->failures,
-                    'slots' => $r->type === DesignRequest::LOOK ? $r->slots() : $r->variants_count,
-                    // The design this edit started from, for the before/after view.
-                    'parent' => $r->parentDesign ? ['id' => $r->parentDesign->id, 'title' => $r->parentDesign->title, 'image_url' => $r->parentDesign->image_url] : null,
-                ]),
+                ->map(fn (DesignRequest $r) => self::request($r)),
             'outputTypes' => DesignRequest::OUTPUT_TYPES,
             'look' => [
                 'limits' => ['total' => DesignRequestImage::MAX_TOTAL, 'roles' => DesignRequestImage::ROLES],
@@ -340,7 +345,7 @@ class StudioController extends Controller
      * Edit an existing design: professional presets, a recolour and the
      * merchant's own words, applied to a copy of the design as reference.
      */
-    public function refine(Request $request, Design $design, Refinements $refinements): RedirectResponse
+    public function refine(Request $request, Design $design, Refinements $refinements, DesignEdits $edits): RedirectResponse
     {
         $store = $this->current->require();
         abort_unless($design->store_id === $store->id, 404);
@@ -361,47 +366,14 @@ class StudioController extends Controller
             throw ValidationException::withMessages(['instruction' => __('mojo.refine_needs_edit')]);
         }
 
-        // Work from a copy, so deleting the original later cannot break this edit.
-        $disk = Storage::disk('public');
-        if (! $design->image_path || ! $disk->exists($design->image_path)) {
+        $designRequest = $edits->start($store, $request->user(), $design, $lines, [
+            'output_type' => $data['output_type'] ?? null,
+            'aspect_ratio' => $data['aspect_ratio'] ?? null,
+            'variants_count' => $data['variants_count'] ?? null,
+        ]);
+        if (! $designRequest) {
             throw ValidationException::withMessages(['instruction' => __('mojo.refine_source_missing')]);
         }
-        $source = "design-sources/{$store->id}/".Str::uuid().'.'.(pathinfo($design->image_path, PATHINFO_EXTENSION) ?: 'png');
-        $disk->copy($design->image_path, $source);
-
-        $parentRequest = $design->request;
-        $designRequest = DesignRequest::query()->create([
-            'store_id' => $store->id,
-            'user_id' => $request->user()->id,
-            'evaluation_id' => $design->evaluation_id ?? $parentRequest?->evaluation_id,
-            'parent_design_id' => $design->id,
-            'type' => DesignRequest::REFINEMENT,
-            'title' => $design->title,
-            'prompt' => implode("\n", $lines),
-            'category' => $parentRequest?->category,
-            'output_type' => $data['output_type'] ?? $design->output_type,
-            'aspect_ratio' => $data['aspect_ratio'] ?? $design->aspect_ratio,
-            'variants_count' => $data['variants_count'] ?? 1,
-            'source_image_path' => $source,
-            'status' => 'pending',
-        ]);
-
-        if ($parentRequest?->type === DesignRequest::LOOK) {
-            foreach ($parentRequest->images->whereIn('role', ['fabric', 'detail'])->values() as $position => $image) {
-                DesignRequestImage::query()->create([
-                    'store_id' => $store->id,
-                    'user_id' => $request->user()->id,
-                    'design_request_id' => $designRequest->id,
-                    'role' => $image->role,
-                    'position' => $position,
-                    'path' => $image->path,
-                    'width' => $image->width,
-                    'height' => $image->height,
-                ]);
-            }
-        }
-
-        GenerateDesigns::dispatch($designRequest->id);
 
         Activity::log('design.refined', $designRequest, ['parent' => $design->id, 'presets' => $data['presets'] ?? [], 'color' => $data['color'] ?? null]);
         Inertia::flash('toast', ['type' => 'info', 'message' => __('mojo.design_queued')]);
@@ -450,7 +422,7 @@ class StudioController extends Controller
         }
 
         $locale = app()->getLocale() === 'ar' ? 'ar' : 'en';
-        $garment = FashionVocabulary::garments()[$prefill['garment'] ?? '']['ar' === $locale ? 'ar' : 'en'] ?? null;
+        $garment = FashionVocabulary::garments()[$prefill['garment'] ?? ''][$locale === 'ar' ? 'ar' : 'en'] ?? null;
         $colors = array_values(array_filter(array_map(fn ($c) => Vocabulary::label('colors', $c, $locale), (array) ($prefill['colors'] ?? []))));
         $pattern = Vocabulary::label('patterns', $prefill['pattern'] ?? null, $locale);
         $source = $prefill['inspiration']['label'] ?? null;
@@ -480,6 +452,7 @@ class StudioController extends Controller
     public function retry(DesignRequest $designRequest): RedirectResponse
     {
         abort_unless($designRequest->store_id === $this->current->id(), 404);
+        abort_unless($designRequest->user_id === auth()->id() || app(StoreAccess::class)->isOwner(), 404);
 
         $designRequest->update(['status' => 'pending', 'error' => null]);
         GenerateDesigns::dispatch($designRequest->id);
@@ -527,8 +500,26 @@ class StudioController extends Controller
     }
 
     /**
+     * A request as the studio shows it: its designs, a look's own pictures,
+     * how it is shown, any image that failed, and the design an edit began
+     * from (for the before/after view). Expects designs, images and
+     * parentDesign loaded.
+     *
      * @return array<string, mixed>
      */
+    public static function request(DesignRequest $r): array
+    {
+        return [
+            ...$r->only(['id', 'type', 'title', 'prompt', 'category', 'output_type', 'aspect_ratio', 'variants_count', 'status', 'error', 'evaluation_id', 'created_at']),
+            'designs' => $r->designs->map(fn (Design $d) => [...self::design($d), 'variant' => $d->variant, 'view' => $d->view])->values(),
+            'images' => $r->images->map->present()->values(),
+            'presentation' => $r->presentation,
+            'failures' => $r->failures,
+            'slots' => $r->type === DesignRequest::LOOK ? $r->slots() : $r->variants_count,
+            'parent' => $r->parentDesign ? ['id' => $r->parentDesign->id, 'title' => $r->parentDesign->title, 'image_url' => $r->parentDesign->image_url] : null,
+        ];
+    }
+
     public static function design(Design $d): array
     {
         return [

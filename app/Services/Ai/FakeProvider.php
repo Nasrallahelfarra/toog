@@ -31,6 +31,11 @@ class FakeProvider implements AiProvider
         return new AiResponse([], 'fake');
     }
 
+    public function chat(string $system, array $turns, array $schema): AiResponse
+    {
+        return new AiResponse([], 'fake');
+    }
+
     public function image(string $prompt, array $references = [], string $aspectRatio = '1:1'): AiImageResponse
     {
         [$w, $h] = $this->dimensions($aspectRatio);

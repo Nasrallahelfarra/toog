@@ -22,6 +22,7 @@
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="MOJO_STORE_SECTIONS" value="all"/>
         <env name="MOJO_STUDIO_MODES" value="all"/>
+        <env name="MOJO_STUDIO_UI" value="classic"/>
         <env name="APIFY_TOKEN" value=""/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>

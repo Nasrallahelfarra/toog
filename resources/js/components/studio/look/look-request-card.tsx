@@ -68,7 +68,7 @@ export function lookSlots(request: LookRequestRow): Slot[] {
     return slots;
 }
 
-function Elapsed({ since }: { since: string }) {
+export function Elapsed({ since }: { since: string }) {
     const [now, setNow] = useState(() => Date.now());
 
     useEffect(() => {
@@ -234,7 +234,7 @@ function InputThumb({ image, className }: { image: LookRequestImage; className?:
 }
 
 /** The result beside the pictures it was made from: side by side on desktop, a swipe on phones. */
-function CompareRow({ request, slot, caption }: { request: LookRequestRow; slot: Slot; caption: string }) {
+export function CompareRow({ request, slot, caption }: { request: LookRequestRow; slot: Slot; caption: string }) {
     const { t } = useI18n();
     const r = t.studio.look.results;
     const images = request.images ?? [];

@@ -32,7 +32,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable([
     'store_id', 'user_id', 'evaluation_id', 'type', 'title', 'prompt', 'category', 'output_type',
     'aspect_ratio', 'variants_count', 'source_image_path', 'status', 'error', 'product_recommendation_id', 'parent_design_id',
-    'presentation', 'plan', 'failures',
+    'presentation', 'plan', 'failures', 'studio_conversation_id',
 ])]
 class DesignRequest extends Model
 {

@@ -58,7 +58,7 @@ class StudioUploadController extends Controller
 
     /**
      * Remove a picture the merchant took out before sending. One already
-     * sent with a request belongs to that request and stays.
+     * sent, with a request or in a chat message, belongs there and stays.
      */
     public function destroy(Request $request, int $image): Response
     {
@@ -66,6 +66,7 @@ class StudioUploadController extends Controller
             ->where('store_id', $this->current->id())
             ->where('user_id', $request->user()->id)
             ->whereNull('design_request_id')
+            ->whereNull('studio_message_id')
             ->findOrFail($image);
 
         Storage::disk('public')->delete($picture->path);

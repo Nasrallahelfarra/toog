@@ -17,6 +17,7 @@ import { performance as arPerformance } from './ar/performance';
 import { reports as arReports } from './ar/reports';
 import { settings as arSettings } from './ar/settings';
 import { studio as arStudio } from './ar/studio';
+import { studioChat as arStudioChat } from './ar/studio-chat';
 import { productReview as arProductReview } from './ar/product-review';
 import { zidSync as arZidSync } from './ar/zid-sync';
 import { stagnant as arStagnant } from './ar/stagnant';
@@ -41,6 +42,7 @@ import { performance as enPerformance } from './en/performance';
 import { reports as enReports } from './en/reports';
 import { settings as enSettings } from './en/settings';
 import { studio as enStudio } from './en/studio';
+import { studioChat as enStudioChat } from './en/studio-chat';
 import { productReview as enProductReview } from './en/product-review';
 import { zidSync as enZidSync } from './en/zid-sync';
 import { stagnant as enStagnant } from './en/stagnant';
@@ -62,6 +64,7 @@ export const ar = {
     settings: arSettings,
     evaluation: arEvaluation,
     studio: arStudio,
+    studioChat: arStudioChat,
     designer: arDesigner,
     radar: arRadar,
     productReview: arProductReview,
@@ -91,6 +94,7 @@ export const en: Dictionary = {
     settings: enSettings,
     evaluation: enEvaluation,
     studio: enStudio,
+    studioChat: enStudioChat,
     designer: enDesigner,
     radar: enRadar,
     productReview: enProductReview,

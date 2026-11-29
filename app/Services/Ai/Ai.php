@@ -96,6 +96,65 @@ class Ai
     }
 
     /**
+     * One turn of a conversation, answered as structured JSON. Unlike
+     * json(), a failure is not papered over with template text: the turn
+     * fails where the person can see it and retry. In demo mode (no key)
+     * $demo answers instead.
+     *
+     * @param  list<array{role: string, text: string, images?: list<array{mime: string, data: string, label?: string}>}>  $turns
+     * @param  array<string, mixed>  $schema
+     * @param  Closure(): array<string, mixed>  $demo
+     * @param  array<string, mixed>  $meta
+     *
+     * @throws AiException when the store is over budget or the model fails
+     */
+    public function chat(
+        string $operation,
+        Store $store,
+        string $system,
+        array $turns,
+        array $schema,
+        Closure $demo,
+        ?int $userId = null,
+        ?int $timeoutSeconds = null,
+        array $meta = [],
+    ): AiJsonResult {
+        $provider = $this->provider();
+        if ($provider instanceof GeminiProvider && $timeoutSeconds !== null) {
+            $provider = $provider->withTimeout($timeoutSeconds);
+        }
+
+        if (! $this->isLive()) {
+            $this->record($operation, $store, $userId, $provider->name(), 'fake', meta: ['mode' => 'demo', ...$meta]);
+
+            return new AiJsonResult($demo(), false, 0.0);
+        }
+
+        if ($store->aiBudgetExceeded()) {
+            $this->record($operation, $store, $userId, $provider->name(), $provider->textModel(), error: 'budget_exceeded', meta: $meta);
+
+            throw AiException::budgetExceeded();
+        }
+
+        $started = microtime(true);
+
+        try {
+            $response = $provider->chat($system, $turns, $schema);
+        } catch (Throwable $e) {
+            $this->record($operation, $store, $userId, $provider->name(), $provider->textModel(),
+                error: Str::limit($e->getMessage(), 250), started: $started, meta: $meta);
+
+            throw $e instanceof AiException ? $e : new AiException($e->getMessage(), previous: $e);
+        }
+
+        $cost = $this->cost($response->model, $response->inputTokens, $response->outputTokens);
+        $this->record($operation, $store, $userId, $provider->name(), $response->model,
+            in: $response->inputTokens, out: $response->outputTokens, cost: $cost, started: $started, meta: $meta);
+
+        return new AiJsonResult($response->data, true, $cost);
+    }
+
+    /**
      * Reference images per call, and their inline size in total: a look
      * sends up to six (sketches, fabric photos, details, the front view),
      * well inside the image model's limit and its 20 MB request cap.

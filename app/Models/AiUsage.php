@@ -34,7 +34,7 @@ class AiUsage extends Model
 {
     public const UPDATED_AT = null;
 
-    public const OPERATIONS = ['evaluation', 'attributes', 'sentiment', 'trend_vision', 'design', 'design_improvement', 'design_verification', 'idea'];
+    public const OPERATIONS = ['evaluation', 'attributes', 'sentiment', 'trend_vision', 'design', 'design_improvement', 'design_verification', 'idea', 'studio_chat'];
 
     protected function casts(): array
     {
