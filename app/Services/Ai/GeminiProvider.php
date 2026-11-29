@@ -68,6 +68,51 @@ class GeminiProvider implements AiProvider
         return new AiResponse($data, $this->textModel(), $in, $out);
     }
 
+    public function chat(string $system, array $turns, array $schema): AiResponse
+    {
+        $payload = [
+            'systemInstruction' => ['parts' => [['text' => $system]]],
+            'contents' => array_map(fn (array $turn) => [
+                'role' => $turn['role'] === 'assistant' ? 'model' : 'user',
+                'parts' => $this->parts($turn['images'] ?? [], $turn['text']),
+            ], $turns),
+            'generationConfig' => [
+                'responseMimeType' => 'application/json',
+                'responseJsonSchema' => $schema,
+            ],
+        ];
+
+        // A person is waiting on a chat turn: ask for light thinking (about
+        // half the wait, measured 2026-11-29). A model that does not take the
+        // setting answers without it.
+        $level = $this->config['chat_thinking'] ?? null;
+        try {
+            $body = $this->generate($this->textModel(), filled($level)
+                ? [...$payload, 'generationConfig' => [...$payload['generationConfig'], 'thinkingConfig' => ['thinkingLevel' => $level]]]
+                : $payload);
+        } catch (AiException $e) {
+            if (blank($level) || ! str_contains(strtolower($e->getMessage()), 'thinking')) {
+                throw $e;
+            }
+            $body = $this->generate($this->textModel(), $payload);
+        }
+
+        $text = collect($body['candidates'][0]['content']['parts'] ?? [])
+            ->pluck('text')
+            ->filter()
+            ->implode('');
+
+        $data = json_decode($text, true);
+
+        if (! is_array($data)) {
+            throw new AiException('Gemini returned a response that is not valid JSON.');
+        }
+
+        [$in, $out] = $this->usage($body);
+
+        return new AiResponse($data, $this->textModel(), $in, $out);
+    }
+
     public function image(string $prompt, array $references = [], string $aspectRatio = '1:1'): AiImageResponse
     {
         $parts = $this->parts($references, $prompt);

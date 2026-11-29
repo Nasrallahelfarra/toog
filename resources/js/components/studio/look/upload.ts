@@ -4,7 +4,7 @@ export type UploadedImage = { id: number; role: LookRole; url: string; width: nu
 
 export class UploadError extends Error {}
 
-function xsrfToken(): string {
+export function xsrfToken(): string {
     const match = document.cookie.split('; ').find((row) => row.startsWith('XSRF-TOKEN='));
 
     return match ? decodeURIComponent(match.slice('XSRF-TOKEN='.length)) : '';

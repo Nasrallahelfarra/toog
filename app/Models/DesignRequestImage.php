@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Storage;
  * @property int $store_id
  * @property int|null $user_id
  * @property int|null $design_request_id
+ * @property int|null $studio_message_id
  * @property string $role
  * @property int $position
  * @property string $path
@@ -25,7 +26,7 @@ use Illuminate\Support\Facades\Storage;
  * @property string|null $original_name
  * @property-read string $url
  */
-#[Fillable(['store_id', 'user_id', 'design_request_id', 'role', 'position', 'path', 'width', 'height', 'original_name'])]
+#[Fillable(['store_id', 'user_id', 'design_request_id', 'studio_message_id', 'role', 'position', 'path', 'width', 'height', 'original_name'])]
 class DesignRequestImage extends Model
 {
     /** Roles in the order they are shown and sent, with how many of each. */

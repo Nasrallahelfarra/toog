@@ -15,7 +15,7 @@ import type { UploadError } from './upload';
 let sequence = 0;
 const nextKey = () => `img-${Date.now()}-${++sequence}`;
 
-function countRoles(items: TrayItem[], except?: string) {
+export function countRoles(items: TrayItem[], except?: string) {
     const counts: Record<LookRole, number> = { sketch_front: 0, sketch_back: 0, fabric: 0, detail: 0 };
     items.forEach((item) => item.key !== except && counts[item.role]++);
 
@@ -192,9 +192,30 @@ export function useReferenceTray(limits: LookLimits) {
         return sorted.flatMap((item, i) => (ids[i] ? [{ id: ids[i] as number, role: itemsRef.current.find((x) => x.key === item.key)?.role ?? item.role }] : []));
     }, [upload]);
 
+    /**
+     * Hands uploaded pictures over to whoever sent them (a chat message):
+     * they leave the tray, the server keeps them and the caller frees their
+     * previews.
+     */
+    const release = useCallback((keys: string[]) => {
+        const taken = itemsRef.current.filter((item) => keys.includes(item.key));
+        const next = itemsRef.current.filter((item) => !keys.includes(item.key));
+        itemsRef.current = next;
+        setItems(next);
+
+        return taken;
+    }, []);
+
+    /** Puts released pictures back, when the message they went with was refused. */
+    const restore = useCallback((back: TrayItem[]) => {
+        const next = [...itemsRef.current, ...back.filter((item) => !itemsRef.current.some((x) => x.key === item.key))];
+        itemsRef.current = next;
+        setItems(next);
+    }, []);
+
     const busy = items.some((item) => item.status === 'compressing' || item.status === 'uploading');
 
-    return { items, sorted: sortTray(items), add, remove, retry, setRole, markSent, ensureUploaded, busy, notice, limits };
+    return { items, sorted: sortTray(items), add, remove, retry, setRole, markSent, ensureUploaded, release, restore, busy, notice, limits };
 }
 
 export type ReferenceTrayState = ReturnType<typeof useReferenceTray>;

@@ -6,6 +6,7 @@ use App\Http\Controllers\Store\DesignerOptionController;
 use App\Http\Controllers\Store\DesignImprovementController;
 use App\Http\Controllers\Store\EvaluationBatchController;
 use App\Http\Controllers\Store\EvaluationController;
+use App\Http\Controllers\Store\StudioChatController;
 use App\Http\Controllers\Store\StudioController;
 use App\Http\Controllers\Store\StudioUploadController;
 use Illuminate\Support\Facades\Route;
@@ -37,6 +38,15 @@ Route::post('studio/{designRequest}/retry', [StudioController::class, 'retry'])-
 // The merchant's sketches and fabric photos for a look, uploaded as they are added
 Route::post('studio/uploads', [StudioUploadController::class, 'store'])->middleware('throttle:40,1')->name('studio.uploads.store');
 Route::delete('studio/uploads/{image}', [StudioUploadController::class, 'destroy'])->whereNumber('image')->name('studio.uploads.destroy');
+
+// The studio as a conversation with the design assistant; each member's chats are their own
+Route::get('studio/chat', [StudioChatController::class, 'index'])->name('studio.chat.index');
+Route::post('studio/chat/messages', [StudioChatController::class, 'send'])->middleware('throttle:20,1,studio-chat')->name('studio.chat.send');
+Route::get('studio/chat/{conversation}', [StudioChatController::class, 'show'])->whereNumber('conversation')->name('studio.chat.show');
+Route::post('studio/chat/{conversation}/messages/{message}/confirm', [StudioChatController::class, 'confirm'])->whereNumber(['conversation', 'message'])->middleware('throttle:20,1,studio-chat-confirm')->name('studio.chat.confirm');
+Route::post('studio/chat/{conversation}/messages/{message}/retry', [StudioChatController::class, 'retry'])->whereNumber(['conversation', 'message'])->middleware('throttle:20,1,studio-chat')->name('studio.chat.retry');
+Route::patch('studio/chat/{conversation}', [StudioChatController::class, 'update'])->whereNumber('conversation')->name('studio.chat.update');
+Route::delete('studio/chat/{conversation}', [StudioChatController::class, 'destroy'])->whereNumber('conversation')->name('studio.chat.destroy');
 
 // The AI fashion designer, one of the studio's modes
 Route::post('studio/collections', [DesignerController::class, 'store'])->middleware('throttle:10,1')->name('designer.store');

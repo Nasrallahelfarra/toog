@@ -227,6 +227,7 @@ export const designer = {
         connect: 'ربط المتجر',
         addCompetitors: 'أضف منافسين',
         loading: 'يجمع المصمم بيانات متجرك…',
+        ownerOnly: 'أرقام المتجر تظهر لصاحب المتجر فقط.',
     },
 
     collection: {

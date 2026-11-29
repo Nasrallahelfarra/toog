@@ -43,6 +43,25 @@ return [
 
     'studio_modes' => env('MOJO_STUDIO_MODES', 'idea'),
 
+    /*
+    | How the studio opens: "chat" (a conversation with the design
+    | assistant, the default since 2026-11-29) or "classic" (the form it was
+    | before). The classic studio is still there either way: editing a
+    | design from the library, modifying a product and the links that name
+    | a tab open it, and /store/studio?classic=1 opens it directly.
+    */
+
+    'studio_ui' => env('MOJO_STUDIO_UI', 'chat'),
+
+    /*
+    | Whether the design assistant tells staff what the store's own sales
+    | say (best sellers, the traits that sell), in words and never in
+    | figures. On for now (store manager, 2026-11-29); false keeps it for
+    | the owner, and staff get the market, the seasons and craft.
+    */
+
+    'chat_staff_sales' => (bool) env('MOJO_CHAT_STAFF_SALES', true),
+
     'queue' => [
         'dev_workers' => max(1, (int) env('QUEUE_DEV_WORKERS', 3)),
     ],
@@ -67,6 +86,9 @@ return [
             'text_model' => env('GEMINI_TEXT_MODEL', 'gemini-3.8-flash'),
             'image_model' => env('GEMINI_IMAGE_MODEL', 'gemini-nano-banana-2.1'),
             'timeout' => (int) env('GEMINI_TIMEOUT', 120),
+            // How hard the model thinks before a studio chat reply: "low"
+            // answers in about half the time; empty leaves the model's default.
+            'chat_thinking' => env('GEMINI_CHAT_THINKING', 'low'),
         ],
 
         // USD per 1M tokens, and per generated image. Used for the AI cost

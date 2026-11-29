@@ -24,6 +24,16 @@ interface AiProvider
     public function json(string $system, string $prompt, array $schema, array $images = []): AiResponse;
 
     /**
+     * One turn of a conversation: the earlier turns in order, the last one
+     * the user's, answered as a JSON object matching $schema. Pictures ride
+     * with the turn they were sent in.
+     *
+     * @param  list<array{role: string, text: string, images?: list<array{mime: string, data: string, label?: string}>}>  $turns  role is "user" or "assistant"
+     * @param  array<string, mixed>  $schema
+     */
+    public function chat(string $system, array $turns, array $schema): AiResponse;
+
+    /**
      * Generate one image from the prompt and the reference images, in
      * order; a label is sent just before its image so the prompt can name
      * it ("Image 1 — …"). A single unlabelled reference is edited instead

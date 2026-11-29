@@ -11,9 +11,12 @@ use App\Models\Store;
 use App\Models\User;
 use App\Services\Team\ProductAssignments;
 use App\Services\Team\TeamReport;
+use App\Services\Zid\ZidMapper;
 use App\Support\StoreSections;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -565,10 +568,10 @@ class StoreTeamTest extends TestCase
 
     public function test_the_zid_product_keeps_the_time_it_was_created(): void
     {
-        $row = app(\App\Services\Zid\ZidMapper::class)->product(['id' => 'p1', 'name' => 'Dress', 'created_at' => '2026-09-16T18:40:12Z']);
+        $row = app(ZidMapper::class)->product(['id' => 'p1', 'name' => 'Dress', 'created_at' => '2026-09-16T18:40:12Z']);
 
         $this->assertSame('2026-09-16', $row['launched_at']);
-        $this->assertSame(\Illuminate\Support\Carbon::parse('2026-09-16T18:40:12Z')->setTimezone(config('app.timezone'))->toDateTimeString(), $row['listed_at']);
+        $this->assertSame(Carbon::parse('2026-09-16T18:40:12Z')->setTimezone(config('app.timezone'))->toDateTimeString(), $row['listed_at']);
     }
 
     public function test_the_list_pages_by_twenty_and_an_emptied_last_page_shows_the_page_before(): void
@@ -941,6 +944,9 @@ class StoreTeamTest extends TestCase
 
     public function test_deleting_a_store_removes_its_staff_accounts(): void
     {
+        // Deleting a store removes its folders: without this, the real files
+        // of the local store with the same id (1) were deleted on every run.
+        Storage::fake('public');
         $member = $this->staff(['catalog']);
 
         app(DeleteStore::class)->handle($this->store);

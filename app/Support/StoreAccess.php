@@ -44,6 +44,17 @@ class StoreAccess
     }
 
     /**
+     * Whether that user is a staff member of that store (not its owner and
+     * not an admin), for work outside the current request's store.
+     */
+    public function isStaffIn(Store $store, User $user): bool
+    {
+        $state = $this->read($user, $store);
+
+        return $state['member'] && ! $state['owner'];
+    }
+
+    /**
      * The sections this user opens: every page that is switched on for an
      * owner, the granted ones among them for staff.
      *

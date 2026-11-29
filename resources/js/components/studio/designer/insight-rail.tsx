@@ -41,7 +41,7 @@ export function InsightRail({
     onDesign,
     className,
 }: {
-    insights: Insights | undefined;
+    insights: Insights | null | undefined;
     briefing: Briefing;
     onDesign: (prefill: Prefill) => void;
     className?: string;
@@ -63,7 +63,11 @@ export function InsightRail({
                 <span className="h-3.5 w-0.5 rounded-full bg-navy" />
                 <h2 className="text-[15px] font-semibold">{r.title}</h2>
             </header>
-            {!insights ? (
+            {insights === null ? (
+                <p className="p-4 text-xs leading-relaxed text-muted-foreground">
+                    {r.ownerOnly}
+                </p>
+            ) : !insights ? (
                 <div className="space-y-3 p-4">
                     <p className="flex items-center gap-2 text-xs text-muted-foreground">
                         <Loader2 className="size-3.5 animate-spin" />
