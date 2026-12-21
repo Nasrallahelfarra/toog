@@ -1,11 +1,9 @@
 import { AlertTriangle, ArrowUp, Camera, Images, Loader2, Plus, RotateCw, X } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type { RefObject } from 'react';
-import { countRoles } from '@/components/studio/look/reference-tray';
 import type { ReferenceTrayState } from '@/components/studio/look/reference-tray';
-import { ROLE_ORDER } from '@/components/studio/look/types';
-import type { LookRole, TrayItem } from '@/components/studio/look/types';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import type { TrayItem } from '@/components/studio/look/types';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useI18n } from '@/hooks/use-i18n';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -28,68 +26,40 @@ function ProgressRing({ value }: { value: number }) {
     );
 }
 
-/** A 56px thumbnail of a picture waiting to be sent: its upload progress, its role (a tap changes it) and a remove button. */
+/** A 56px thumbnail of a picture waiting to be sent: its upload progress and a remove button. What it shows (a sketch, a fabric) is the assistant's to read. */
 function Attachment({ tray, item }: { tray: ReferenceTrayState; item: TrayItem }) {
     const { t } = useI18n();
     const look = t.studio.look;
-    const mobile = useIsMobile();
-    const [open, setOpen] = useState(false);
-    const counts = countRoles(tray.items, item.key);
-    const full = (role: LookRole) => counts[role] >= tray.limits.roles[role];
+    const c = t.studioChat.composer;
     const failed = item.status === 'failed';
     const working = item.status === 'compressing' || item.status === 'uploading';
+    const frame = 'bg-muted relative block size-14 overflow-hidden rounded-xl border';
 
-    const thumb = (
-        <button
-            type="button"
-            aria-label={failed ? t.studioChat.composer.uploadFailed : `${look.tray.role}: ${look.roles[item.role]}`}
-            title={failed ? item.error || t.studioChat.composer.uploadFailed : item.dark ? t.studioChat.composer.dark : undefined}
-            onClick={failed ? () => tray.retry(item.key) : mobile ? () => setOpen(true) : undefined}
-            className="bg-muted relative block size-14 cursor-pointer overflow-hidden rounded-xl border"
-        >
-            {item.preview ? <img src={item.preview} alt="" draggable={false} className="size-full object-cover" /> : <span className="shimmer block size-full" />}
-            {working && (
-                <span className="absolute inset-0 flex items-center justify-center bg-black/40 text-white" role="status" aria-label={item.status === 'compressing' ? look.tray.compressing : `${look.tray.uploading} ${Math.round(item.progress * 100)}%`}>
-                    {item.status === 'compressing' ? <Loader2 className="size-5 animate-spin" /> : <ProgressRing value={item.progress} />}
-                </span>
-            )}
-            {failed ? (
-                <span className="bg-danger/85 absolute inset-0 flex items-center justify-center text-white">
-                    <RotateCw className="size-5" />
-                </span>
-            ) : (
-                <span className="absolute inset-x-0 bottom-0 truncate bg-black/60 px-1 py-0.5 text-center text-[10px] leading-4 font-medium text-white">{look.roles[item.role]}</span>
-            )}
-            {item.dark && !failed && !working && (
-                <span className="bg-warning absolute start-1 top-1 flex size-4 items-center justify-center rounded-full text-white">
-                    <AlertTriangle className="size-2.5" />
-                </span>
-            )}
-        </button>
-    );
-
-    const pick = (role: LookRole) => {
-        tray.setRole(item.key, role);
-        setOpen(false);
-    };
+    const picture = item.preview ? <img src={item.preview} alt="" draggable={false} className="size-full object-cover" /> : <span className="shimmer block size-full" />;
 
     return (
         <li className="relative shrink-0">
-            {failed || mobile ? (
-                thumb
+            {failed ? (
+                <button type="button" aria-label={c.uploadFailed} title={item.error || c.uploadFailed} onClick={() => tray.retry(item.key)} className={cn(frame, 'cursor-pointer')}>
+                    {picture}
+                    <span className="bg-danger/85 absolute inset-0 flex items-center justify-center text-white">
+                        <RotateCw className="size-5" />
+                    </span>
+                </button>
             ) : (
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>{thumb}</DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" side="top" className="min-w-48">
-                        <DropdownMenuLabel className="text-muted-foreground text-xs">{look.tray.role}</DropdownMenuLabel>
-                        {ROLE_ORDER.map((role) => (
-                            <DropdownMenuItem key={role} disabled={full(role)} onSelect={() => tray.setRole(item.key, role)} className={cn('min-h-10 justify-between', item.role === role && 'text-primary font-medium')}>
-                                {look.roles[role]}
-                                {full(role) && <span className="text-muted-foreground text-[11px]">{look.tray.roleFull}</span>}
-                            </DropdownMenuItem>
-                        ))}
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                <span className={frame} title={item.dark ? c.dark : undefined}>
+                    {picture}
+                    {working && (
+                        <span className="absolute inset-0 flex items-center justify-center bg-black/40 text-white" role="status" aria-label={item.status === 'compressing' ? look.tray.compressing : `${look.tray.uploading} ${Math.round(item.progress * 100)}%`}>
+                            {item.status === 'compressing' ? <Loader2 className="size-5 animate-spin" /> : <ProgressRing value={item.progress} />}
+                        </span>
+                    )}
+                    {item.dark && !working && (
+                        <span className="bg-warning absolute start-1 top-1 flex size-4 items-center justify-center rounded-full text-white">
+                            <AlertTriangle className="size-2.5" />
+                        </span>
+                    )}
+                </span>
             )}
 
             <button
@@ -100,32 +70,6 @@ function Attachment({ tray, item }: { tray: ReferenceTrayState; item: TrayItem }
             >
                 <X className="size-3.5" />
             </button>
-
-            {mobile && (
-                <Sheet open={open} onOpenChange={setOpen}>
-                    <SheetContent side="bottom" className="rounded-t-2xl pb-[calc(1rem+env(safe-area-inset-bottom))]">
-                        <SheetHeader className="text-start">
-                            <SheetTitle>{look.tray.role}</SheetTitle>
-                            <SheetDescription className="sr-only">{look.tray.hint}</SheetDescription>
-                        </SheetHeader>
-                        <div className="grid gap-1 px-4">
-                            {ROLE_ORDER.map((role) => (
-                                <button
-                                    key={role}
-                                    type="button"
-                                    disabled={full(role)}
-                                    aria-pressed={item.role === role}
-                                    onClick={() => pick(role)}
-                                    className={cn('flex min-h-12 cursor-pointer items-center justify-between rounded-xl px-4 text-start text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-45', item.role === role ? 'bg-primary/10 text-primary font-semibold' : 'hover:bg-muted')}
-                                >
-                                    {look.roles[role]}
-                                    {full(role) && <span className="text-muted-foreground text-xs">{look.tray.roleFull}</span>}
-                                </button>
-                            ))}
-                        </div>
-                    </SheetContent>
-                </Sheet>
-            )}
         </li>
     );
 }

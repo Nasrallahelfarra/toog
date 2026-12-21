@@ -41,6 +41,7 @@ class TurnCleaner
      */
     public function clean(array $data, array $facts, array $pictures, array $designs, ?array $brief, bool $sales = true): array
     {
+        $data = self::withoutIds($data, [...array_keys($pictures), ...$designs]);
         $reply = self::text($data['reply'] ?? '', 1500, lines: true);
         if ($reply === '') {
             throw new AiException('The assistant returned no reply.');
@@ -226,6 +227,31 @@ class TurnCleaner
         $value = is_string($value) ? strtolower(trim($value)) : '';
 
         return in_array($value, $allowed, true) ? $value : $allowed[0];
+    }
+
+    /**
+     * The ids of pictures and designs are the studio's own: «القماش 37» reads
+     * «القماش». Only an id of this conversation, right after what it names,
+     * is taken out; the assistant's own notes ("seen") keep theirs.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  list<int>  $ids
+     * @return array<string, mixed>
+     */
+    private static function withoutIds(array $data, array $ids): array
+    {
+        if ($ids === []) {
+            return $data;
+        }
+
+        $pattern = '/((?:صورة|رسمة|رسم|رسمه|اسكتش|سكتش|سكيتش|قماش|خامة|تصميم|picture|image|sketch|fabric|design))\s*(?:رقم\s*)?[#(\[]?(?:'.implode('|', $ids).')(?!\d)[)\]]?/iu';
+        array_walk_recursive($data, function (mixed &$value, int|string $key) use ($pattern): void {
+            if (is_string($value) && $key !== 'seen') {
+                $value = (string) preg_replace($pattern, '$1', $value);
+            }
+        });
+
+        return $data;
     }
 
     /**

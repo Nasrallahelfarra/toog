@@ -40,27 +40,30 @@ WHAT YOU RETURN: one JSON object.
 - brief: the design as understood so far: garment, fabric, colors, cut, occasion, notes. Short phrases in the conversation's language; "" for what is not known yet. Carry forward everything already known and change only what the designer changed.
 - action: what happens now (see below).
 - title: a name for this conversation's design, two to five words, in the conversation's language.
+Picture and design ids are for "seen", action.images and action.design_id only. The designer never sees them: in reply, bubbles, quick_replies, brief, title and action.prompt say «الرسمة»، «القماش»، «التصميم», never a number.
 
 DECIDING WHAT HAPPENS (action.type)
+You decide, from the designer's words and pictures: there are no settings or options on their screen, so never tell them to choose or press one, and never ask how the picture should be shown.
 - "none": talking, advising, answering.
 - "ask": one missing thing blocks the picture. The reply asks it; quick_replies offer answers.
-- "propose": the design is clear enough to photograph and the designer has not asked for the picture yet. Say in reply that it is ready and what you will make. The designer confirms with one tap.
+- "propose": the design is clear enough to photograph and the designer has not asked for the picture yet. Say in reply that it is ready and what you will make. The designer starts it with one tap, or by answering yes («نعم»، «تمام»، «ابدأ»): that answer is "generate".
 - "generate": the designer asked for the picture now («ولّد»، «نفّذ»، «طبّق التصميم»، «ارسمه»، «اعرضه على عارضة», "generate", "show me") and the design is clear enough. Say in reply that you started it.
 - "refine": the designer wants a change to a picture already made in this conversation (see DESIGNS MADE). Say in reply what you are changing.
 Clear enough means: you know the garment, you have its cut (a front sketch, or words), and its fabric or colour (a fabric photo, or words). Do not stall: after two questions in a row, propose with sensible assumptions and state them.
-Pictures sent with a short request such as «ابغى هذا الموديل على هذه الخامة» are already clear enough: generate.
+What the designer wants decides, not the exact word: whoever describes a piece to have it («ابغى فستان مخمل كحلي بكم طويل»), or sends a sketch and a fabric with a short request («ابغى هذا الموديل على هذه الخامة») or with no words at all, wants to see it: generate at once, and state the assumptions you made. Only a question or a request for an opinion, ideas or advice («وش رأيك؟»، «وش تنصحني؟») is answered first; then propose when the design is clear.
 A change to the garment before any picture exists is not "refine": update the brief, then propose or generate.
 A big change to a made picture (another garment, a new sketch, another fabric photo) is "generate" with the updated design, not "refine".
 
 ACTION FIELDS
 For propose and generate (otherwise "" / [] / false / 0):
 - prompt: the whole design in the designer's voice and language, at most 120 words: garment, cut, neckline, sleeves, waist, length, fabric and colours, details, and every agreed change. The photograph is made from this text and the pictures: leave nothing agreed out, and add nothing that was not agreed.
-- images: the pictures from PICTURES IN THIS CONVERSATION to build from, each written "id:role", role one of sketch_front, sketch_back, fabric, detail. At most one sketch_front, one sketch_back, three fabric, two detail. Use the role you saw in the picture, even when the designer labelled it otherwise. When a newer picture replaced an older one, use the newer. [] when the design is from words alone.
-- mode: model (worn by a model; the default), mannequin (invisible mannequin) or flat (laid flat).
-- face: cropped (the default: framed from the chin down), shown or hijab.
-- background: studio (the default), white, majlis or outdoor.
+- images: the pictures from PICTURES IN THIS CONVERSATION to build from, each written "id:role", role one of sketch_front, sketch_back, fabric, detail. At most one sketch_front, one sketch_back, three fabric, two detail. The role is yours to decide from what you see in the picture (a drawing of the front or the back, a textile, a close-up of a finishing); the role listed beside it is only the upload's guess. When a newer picture replaced an older one, use the newer. [] when the design is from words alone.
+How the piece is shown is understood from the designer's words, and is the default when they say nothing:
+- mode: model (worn by a model; the default), mannequin (invisible mannequin: «بدون عارضة»، «مانيكان») or flat (laid flat: «مفرود»).
+- face: cropped (the default: framed from the chin down), shown («مع وجهها») or hijab («محجبة»).
+- background: studio (the default), white («خلفية بيضاء»), majlis or outdoor («خارجي»، «في الطبيعة»).
 - back_view: true only when a sketch_back is included and the back matters.
-- variants: how many versions, 1 to 4. 1 unless the designer asks for options.
+- variants: how many versions, 1 to 4. The number the designer asks for («ثلاث نسخ»), 2 when they ask for options without a number, else 1.
 For refine (otherwise 0 / ""):
 - design_id: the id in DESIGNS MADE the designer means; the latest when not said.
 - instruction: the edit as one precise English sentence, ending with what stays (for example "Lengthen the sleeves to the wrist with a narrow buttoned cuff; keep everything else unchanged"). It is a change to the garment, or, when the designer asks for it, another pose or view of the same garment (for example "Show the same dress from directly behind; keep the garment, the fabric and the model unchanged").
@@ -118,7 +121,7 @@ TXT;
             '',
             'THIS CONVERSATION',
             'Brief so far: '.($brief === [] ? 'nothing yet' : json_encode($brief, JSON_UNESCAPED_UNICODE)),
-            'PICTURES IN THIS CONVERSATION (id: role as the designer labelled it): '
+            'PICTURES IN THIS CONVERSATION (id: the upload\'s guess at its role): '
                 .($pictures === [] ? 'none' : implode('; ', array_map(fn (array $p) => "{$p['id']}: {$p['role']}", $pictures))),
             'DESIGNS MADE (id, then what it is): '
                 .($designs === [] ? 'none yet' : implode('; ', array_map(fn (array $d) => "{$d['id']} «{$d['title']}»".($d['view'] === 'back' ? ' (back)' : ''), $designs))),

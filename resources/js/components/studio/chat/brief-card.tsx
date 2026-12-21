@@ -1,6 +1,6 @@
-import { ChevronDown, CircleCheck, ClipboardList, SlidersHorizontal, WandSparkles } from 'lucide-react';
+import { ChevronDown, CircleCheck, ClipboardList, WandSparkles } from 'lucide-react';
 import { useState } from 'react';
-import type { Background, FaceMode, PresentationMode } from '@/components/studio/look/types';
+import type { Background } from '@/components/studio/look/types';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/hooks/use-i18n';
@@ -9,44 +9,15 @@ import { useChat } from './chat-context';
 import { BRIEF_FIELDS } from './types';
 import type { ActionSummary, Brief, ChatMessage } from './types';
 
-const MODES: PresentationMode[] = ['model', 'mannequin', 'flat'];
-const FACES: FaceMode[] = ['cropped', 'shown', 'hijab'];
-const COUNTS = [1, 2, 3, 4] as const;
-const FALLBACK: ActionSummary = { mode: 'model', face: 'cropped', background: 'studio' as Background, back_view: false, variants: 2 };
+const FALLBACK: ActionSummary = { mode: 'model', face: 'cropped', background: 'studio' as Background, back_view: false, variants: 1 };
 
-function Options<T extends string | number>({ label, options, value, onChange, render }: { label: string; options: readonly T[]; value: T; onChange: (value: T) => void; render: (value: T) => string }) {
-    return (
-        <div className="grid gap-1.5">
-            <span className="text-muted-foreground text-[11px] font-medium">{label}</span>
-            <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
-                {options.map((option) => (
-                    <button
-                        key={option}
-                        type="button"
-                        role="radio"
-                        aria-checked={value === option}
-                        onClick={() => onChange(option)}
-                        className={cn(
-                            'min-h-9 min-w-9 cursor-pointer rounded-full border px-3 text-xs transition-colors pointer-coarse:min-h-11 pointer-coarse:min-w-11',
-                            value === option ? 'border-primary bg-primary/5 text-primary font-semibold' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                        )}
-                    >
-                        <span className={typeof option === 'number' ? 'num' : undefined}>{render(option)}</span>
-                    </button>
-                ))}
-            </div>
-        </div>
-    );
-}
-
-/** The footer of a proposal: what will be generated, a way to change it, and the button that starts it. */
+/** The footer of a proposal: what will be generated, and the button that starts it. Anything else is said in words. */
 function Proposal({ message }: { message: ChatMessage }) {
     const { t, tr, locale } = useI18n();
     const b = t.studioChat.brief;
     const look = t.studio.look.composer;
     const { thread, locked } = useChat();
-    const [options, setOptions] = useState<ActionSummary>({ ...FALLBACK, ...message.action?.summary });
-    const [open, setOpen] = useState(false);
+    const options: ActionSummary = { ...FALLBACK, ...message.action?.summary };
     const executed = message.action?.executed ?? false;
     const confirming = thread.confirming === message.id;
 
@@ -68,24 +39,10 @@ function Proposal({ message }: { message: ChatMessage }) {
         <div className="space-y-3 border-t px-3.5 py-3">
             <p className="text-sm leading-6">{line}</p>
 
-            {open && (
-                <div className="bg-muted/40 grid gap-3 rounded-xl p-3">
-                    <Options label={b.count} options={COUNTS} value={options.variants as (typeof COUNTS)[number]} onChange={(variants) => setOptions((o) => ({ ...o, variants }))} render={String} />
-                    <Options label={b.presentation} options={MODES} value={options.mode} onChange={(mode) => setOptions((o) => ({ ...o, mode }))} render={(mode) => look.modes[mode]} />
-                    {options.mode === 'model' && <Options label={b.face} options={FACES} value={options.face} onChange={(face) => setOptions((o) => ({ ...o, face }))} render={(face) => look.faces[face]} />}
-                </div>
-            )}
-
-            <div className="flex flex-wrap items-center gap-2">
-                <Button type="button" variant="gold" className="h-11 flex-1 px-5 sm:flex-none" disabled={locked || confirming || thread.crowded} onClick={() => void thread.confirm(message, options)}>
-                    {confirming ? <Spinner /> : <WandSparkles className="size-4" />}
-                    {confirming ? b.starting : b.start}
-                </Button>
-                <Button type="button" variant="ghost" className="text-muted-foreground h-11 px-3" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-                    <SlidersHorizontal className="size-4" />
-                    {b.options}
-                </Button>
-            </div>
+            <Button type="button" variant="gold" className="h-11 w-full px-5 sm:w-auto" disabled={locked || confirming || thread.crowded} onClick={() => void thread.confirm(message)}>
+                {confirming ? <Spinner /> : <WandSparkles className="size-4" />}
+                {confirming ? b.starting : b.start}
+            </Button>
             {/* Two requests are being made already: a third waits for one of them. */}
             {thread.crowded && <p className="text-muted-foreground text-xs">{b.waitGeneration}</p>}
         </div>

@@ -264,11 +264,37 @@ class StudioChatTest extends TestCase
         $this->assertSame(1, DesignRequest::query()->count());
     }
 
-    public function test_a_large_batch_is_offered_not_started(): void
+    public function test_the_versions_asked_for_in_words_start_by_themselves(): void
     {
-        $this->model([['action' => ['type' => 'generate', 'prompt' => 'فستان سهرة مخمل أسود بأكمام طويلة', 'variants' => 4]]]);
+        $this->model([['action' => ['type' => 'generate', 'prompt' => 'فستان سهرة مخمل أسود بأكمام طويلة', 'variants' => 4, 'mode' => 'mannequin']]]);
 
-        $this->say('ولّد لي أربعة خيارات')->assertOk()
+        $this->say('ولّد لي أربعة خيارات بدون عارضة')->assertOk()
+            ->assertJsonCount(3, 'messages')
+            ->assertJsonPath('messages.1.action.executed', true)
+            ->assertJsonPath('messages.2.request.slots', 4)
+            ->assertJsonPath('messages.2.request.presentation.mode', 'mannequin');
+        Queue::assertPushed(GenerateDesigns::class, 1);
+    }
+
+    public function test_a_third_request_says_it_waits_for_the_two_being_made(): void
+    {
+        $this->model([['reply' => 'بدأت.', 'action' => ['type' => 'generate', 'prompt' => 'فستان سهرة مخمل']]]);
+        foreach ([1, 2] as $i) {
+            $this->say("ابغى فستان {$i}")->assertOk()->assertJsonPath('messages.1.action.executed', true)->assertJsonPath('messages.1.body', 'بدأت.');
+        }
+
+        $this->say('ابغى فستان 3')->assertOk()
+            ->assertJsonPath('messages.1.action.executed', false)
+            ->assertJsonPath('messages.1.body', "بدأت.\n\n".__('studio_chat.generating_limit'));
+    }
+
+    public function test_a_larger_batch_is_offered_not_started(): void
+    {
+        // Four versions, each with its back: eight pictures wait for a tap.
+        $back = $this->upload('sketch_back');
+        $this->model([['action' => ['type' => 'generate', 'prompt' => 'فستان سهرة مخمل', 'variants' => 4, 'back_view' => true, 'images' => ["{$back['id']}:sketch_back"]]]]);
+
+        $this->say('ولّد أربع نسخ مع الخلف', ['images' => [$back]])->assertOk()
             ->assertJsonCount(2, 'messages')
             ->assertJsonPath('messages.1.action.type', 'propose')
             ->assertJsonPath('messages.1.action.executed', false)

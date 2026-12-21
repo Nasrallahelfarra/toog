@@ -5,7 +5,6 @@ import { CompareSlider } from '@/components/studio/compare-slider';
 import { aspectClass } from '@/components/studio/design-card';
 import { CompareRow, lookSlots } from '@/components/studio/look/look-request-card';
 import type { Slot } from '@/components/studio/look/look-request-card';
-import type { LookRole } from '@/components/studio/look/types';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useI18n } from '@/hooks/use-i18n';
 import { cn } from '@/lib/utils';
@@ -17,12 +16,11 @@ import type { ChatMessage, ChatRequest, ViewerImage } from './types';
 /** Every picture of the conversation in thread order: what the user attached and what was generated. */
 export function useViewerImages(messages: ChatMessage[]): ViewerImage[] {
     const { t } = useI18n();
-    const roles = t.studio.look.roles;
     const images: ViewerImage[] = [];
 
     for (const message of messages) {
         for (const image of message.images ?? []) {
-            images.push({ key: attachmentKey(message.id, image.id), url: image.url, caption: roles[image.role as LookRole] ?? '', design: null, editLabel: null });
+            images.push({ key: attachmentKey(message.id, image.id), url: image.url, caption: '', design: null, editLabel: null });
         }
 
         if (message.request) {

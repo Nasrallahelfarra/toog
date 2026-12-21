@@ -1,6 +1,5 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { ChevronDown, ClipboardList, FlaskConical, ImagePlus, MessagesSquare, ScanSearch, Sparkles, SquarePen, TrendingUp, UploadCloud, WifiOff } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { ChevronDown, ClipboardList, FlaskConical, MessagesSquare, SquarePen, UploadCloud, WifiOff } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { BriefRows } from '@/components/studio/chat/brief-card';
@@ -235,13 +234,6 @@ function Workspace(props: ChatPageProps) {
         compare: (view) => setComparing({ view, open: true }),
     };
 
-    const starters: { key: keyof typeof c.empty.starters; icon: LucideIcon; attach: boolean }[] = [
-        { key: 'sketch', icon: ImagePlus, attach: true },
-        { key: 'analyse', icon: ScanSearch, attach: true },
-        { key: 'collection', icon: Sparkles, attach: false },
-        { key: 'trending', icon: TrendingUp, attach: false },
-    ];
-
     const welcome = (
         <div className="w-full max-w-md space-y-6 text-center">
             <span className="bg-primary/8 text-primary dark:text-foreground mx-auto flex size-14 items-center justify-center rounded-2xl dark:bg-white/10">
@@ -251,32 +243,6 @@ function Workspace(props: ChatPageProps) {
                 <h2 className="text-2xl leading-snug font-semibold text-balance">{chat.userName ? tr(c.empty.greeting, { name: chat.userName }) : c.empty.greetingNoName}</h2>
                 <p className="text-muted-foreground text-sm leading-relaxed">{c.empty.hint}</p>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-                {starters.map(({ key, icon: Icon, attach }) => (
-                    <button
-                        key={key}
-                        type="button"
-                        disabled={!attach && locked}
-                        onClick={() => {
-                            if (!attach) {
-                                say(c.empty.starters[key]);
-
-                                return;
-                            }
-                            // The words wait in the box while the pictures are picked.
-                            setDraft((current) => (current.trim() === '' ? c.empty.starters[key] : current));
-                            setAttachOpen(true);
-                        }}
-                        className="bg-card hover:border-primary/40 hover:bg-primary/5 flex min-h-16 cursor-pointer items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-start text-sm leading-snug transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                        <Icon className="text-gold-foreground dark:text-gold size-4 shrink-0" />
-                        <span className="min-w-0">{c.empty.starters[key]}</span>
-                    </button>
-                ))}
-            </div>
-            <Link href="/store/studio?classic=1" className="text-muted-foreground hover:text-foreground inline-flex min-h-9 items-center text-xs underline-offset-4 transition-colors hover:underline pointer-coarse:min-h-11">
-                {c.classic}
-            </Link>
         </div>
     );
 

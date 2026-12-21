@@ -50,13 +50,7 @@ export const studioChat: typeof ar = {
     empty: {
         greeting: 'Hi {name}, what are we designing today?',
         greetingNoName: 'Hi, what are we designing today?',
-        hint: 'Send a sketch or a fabric photo, or ask me about the market.',
-        starters: {
-            sketch: 'I have a sketch and a fabric',
-            analyse: 'Analyse this design',
-            collection: 'Suggest a collection for next season',
-            trending: 'What is trending now?',
-        },
+        hint: 'Say what you want, or send a sketch and a fabric photo. The assistant does the rest.',
     },
 
     composer: {
@@ -142,10 +136,6 @@ export const studioChat: typeof ar = {
         start: 'Start generating',
         starting: 'Starting…',
         started: 'Generation started',
-        options: 'Change the options',
-        count: 'Number of images',
-        presentation: 'Presentation',
-        face: 'Face',
         waitGeneration: 'Wait for the current images to finish first.',
         failed: 'Could not start generating. Try again.',
     },

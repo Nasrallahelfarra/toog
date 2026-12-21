@@ -24,8 +24,8 @@ class ChatActions
     /** A member's requests being made at once; a third waits for them. */
     public const MAX_RUNNING = 2;
 
-    /** Images an action may make without the designer confirming first. */
-    public const UNCONFIRMED_SLOTS = 2;
+    /** Images an action may make without the designer confirming first: up to four versions, as asked for in words. */
+    public const UNCONFIRMED_SLOTS = 4;
 
     public const ASPECT_RATIO = '3:4';
 
@@ -41,7 +41,7 @@ class ChatActions
     {
         $slots = $action['type'] === 'refine' ? 1 : (int) ($action['variants'] ?? 1) * (($action['back_view'] ?? false) ? 2 : 1);
 
-        return $slots <= self::UNCONFIRMED_SLOTS && $this->running($conversation) < self::MAX_RUNNING;
+        return $slots <= self::UNCONFIRMED_SLOTS && ! $this->crowded($conversation);
     }
 
     /**
@@ -63,7 +63,7 @@ class ChatActions
         if ($conversation->store->aiBudgetExceeded()) {
             throw new ChatActionException(__('mojo.look_budget'));
         }
-        if ($this->running($conversation) >= self::MAX_RUNNING) {
+        if ($this->crowded($conversation)) {
             throw new ChatActionException(__('studio_chat.generating_limit'));
         }
 
@@ -81,6 +81,12 @@ class ChatActions
             'design_request_id' => $request->id,
             'status' => 'done',
         ]);
+    }
+
+    /** Whether the member already has as many requests being made as allowed. */
+    public function crowded(StudioConversation $conversation): bool
+    {
+        return $this->running($conversation) >= self::MAX_RUNNING;
     }
 
     private function running(StudioConversation $conversation): int
