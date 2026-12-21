@@ -38,6 +38,30 @@ class LookPrompt
         'standing with one hand lightly holding the side of the skirt',
     ];
 
+    /**
+     * The first pose of a design whose cut was left to the studio: the cut is
+     * what is being shown, so the body gives it a line instead of standing flat.
+     */
+    public const DESIGNED_POSE = 'standing tall and poised with her weight on one leg and the other knee softly forward, shoulders turned slightly, '
+        .'arms held a little away from the body so the waist, the sleeves and the line of the skirt read clearly, the hem falling fully open on the floor';
+
+    /**
+     * What the planner does with a garment whose cut nobody described. Left to
+     * itself an image model draws the same plain dress every time.
+     */
+    private const DESIGN_BRIEF = <<<'TXT'
+WHO DECIDES THE CUT
+- cut_open: true when there is no front sketch and her words leave the shape of the garment to you: she names only the garment, its occasion, fabric or colour, or asks for something innovative, beautiful, luxurious or different. false when there is a front sketch, or when she names the shape herself (two or more of: silhouette, neckline, sleeves, waist, length).
+- When cut_open is false, build exactly what is sketched or written. For what she left out take the quietest choice that belongs with it, and add no feature of your own.
+- When cut_open is true you are the couturier, and construction_en is YOUR design. Whatever she did write still stands and is never contradicted. Design it like this:
+  1. One idea. Choose a single hero feature that makes the dress recognisable from across the room, and let everything else be calm around it. Never two competing features.
+  2. Start from the cloth. Fluid satin, silk or crepe: bias cutting, a cowl, a drape released from one point, a twist or knot, a soft cape or a panel falling from the shoulder. Crisp taffeta, mikado, jacquard or brocade: sculpted volume, architectural pleats, a folded or standing neckline, a bell or trumpet skirt. Velvet: long clean princess lines with one carved neckline or sleeve. Lace, tulle or beaded cloth: layering, scalloped edges, placement on a lined base, a simple cut.
+  3. Cut it, do not describe a mood. Say where each line begins and ends: from which shoulder, side or seam the drape starts, where it is caught, how it falls, how deep the folds are; how the bodice is seamed to the body; where the waist sits; how the skirt opens (from the hip, from the knee, in godets), and its length or train; the head, volume and cuff of the sleeve. No words such as elegant, innovative, luxurious.
+  4. Flattering proportion: a defined or lengthened waist, a clean shoulder, a long vertical line, volume in one place only (the sleeve, the shoulder or the skirt), a hem that touches the floor for evening.
+  5. Worn by a Saudi woman to a real occasion: covered, opaque and easy to move in, and never plain because of it; cover with design (a cape sleeve, a draped high neck, a long fluted cuff) instead of a basic jersey-like sleeve.
+  6. Not the default. The dress everyone draws (round or bateau neck, long tight sleeves, gathers around the waist, straight skirt) is a failure. So is anything costume-like, or a pile of ruffles, bows and slits.
+TXT;
+
     private const BACKGROUNDS = [
         'studio' => 'a plain warm-neutral seamless studio backdrop',
         'white' => 'a pure white seamless background',
@@ -68,22 +92,24 @@ class LookPrompt
 
         $words = trim($request->prompt);
         $fallback = fn () => [
-            'garment_en' => 'a garment', 'title_ar' => '', 'construction_en' => $words, 'back_en' => '', 'fabric_en' => '',
+            'cut_open' => false, 'garment_en' => 'a garment', 'title_ar' => '', 'construction_en' => $words, 'back_en' => '', 'fabric_en' => '',
             'intent_en' => $words, 'modesty_changes' => [], 'colors' => [], 'pattern' => null, 'material' => null, 'style' => null,
         ];
 
         $result = $this->ai->json(
             'design_look_plan',
             $store,
-            'You are a senior fashion technical designer for a Saudi womenswear store. You read hand sketches like technical flats and describe fabrics precisely, '
-                .'in short factual English for an image model. You never invent details the pictures and the words do not support.',
+            'You are the head designer and pattern cutter of a Saudi couture house. You read hand sketches like technical flats, describe fabrics precisely and know what each cloth does when it is cut, '
+                .'and you write in short factual English for an image model. What is drawn or written is followed to the letter; you design only what was left to you.',
             implode("\n", [
                 'Pictures, in order: '.($order ? implode('; ', $order) : 'none').'.',
                 'The merchant wrote (Arabic or English): «'.$words.'»',
+                self::DESIGN_BRIEF,
                 'Return:',
+                '- cut_open: as above.',
                 '- garment_en: what the garment is, in a few words (e.g. "long fitted evening dress").',
                 '- title_ar: the same as a short Arabic product title, 2–5 words (e.g. "فستان سهرة طويل بأكمام منفوخة").',
-                '- construction_en: at most 80 words describing the FRONT as sketched: silhouette and fit, neckline, sleeves and cuffs, waist, length and hem, seams and panels. Follow the sketch; where there is no sketch, follow her words.',
+                '- construction_en: the FRONT: silhouette and fit, neckline, sleeves and cuffs, waist, length and hem, seams, panels and drape. At most 80 words, as sketched or as she wrote it; when cut_open, your design in 90 to 130 words, beginning with its hero feature.',
                 '- back_en: at most 40 words on the back as sketched, or "" when there is no back sketch.',
                 '- fabric_en: at most 60 words describing the fabric photos: 2–4 base colours with hex, the motif in words and its scale on a body in cm, sheen, sequins or beads and their density, sheer or opaque. "" when there is no fabric photo; then take the fabric from her words.',
                 '- intent_en: her request in one English sentence.',
@@ -95,6 +121,7 @@ class LookPrompt
             [
                 'type' => 'object',
                 'properties' => [
+                    'cut_open' => ['type' => 'boolean'],
                     'garment_en' => ['type' => 'string'],
                     'title_ar' => ['type' => 'string'],
                     'construction_en' => ['type' => 'string'],
@@ -108,7 +135,7 @@ class LookPrompt
                     'material' => ['type' => 'string'],
                     'style' => ['type' => 'string'],
                 ],
-                'required' => ['garment_en', 'title_ar', 'construction_en', 'back_en', 'fabric_en', 'intent_en', 'modesty_changes', 'colors', 'pattern', 'material', 'style'],
+                'required' => ['cut_open', 'garment_en', 'title_ar', 'construction_en', 'back_en', 'fabric_en', 'intent_en', 'modesty_changes', 'colors', 'pattern', 'material', 'style'],
             ],
             $fallback,
             $inline,
@@ -121,6 +148,8 @@ class LookPrompt
         foreach (['pattern' => Vocabulary::patterns(), 'material' => Vocabulary::materials(), 'style' => Vocabulary::styles()] as $key => $list) {
             $plan[$key] = is_string($plan[$key]) && isset($list[$plan[$key]]) ? $plan[$key] : null;
         }
+        // A front sketch is a cut already decided, whatever the planner says.
+        $plan['cut_open'] = $plan['cut_open'] === true && ! $images->contains('role', 'sketch_front');
         $plan['modesty_changes'] = array_values(array_filter((array) $plan['modesty_changes'], 'is_string'));
         // Made as written: the studio chat changes nothing it was not asked to.
         if ($request->studio_conversation_id && ! config('mojo.chat_advice')) {
@@ -174,7 +203,12 @@ class LookPrompt
         $hasFabric = $images->contains('role', 'fabric');
         $garment = trim((string) ($plan['garment_en'] ?? '')) ?: 'the garment';
         $background = self::BACKGROUNDS[$presentation['background'] ?? 'studio'] ?? self::BACKGROUNDS['studio'];
-        $pose = $view === 'back' ? 'seen from directly behind, standing straight' : self::POSES[$variant % count(self::POSES)];
+        $designed = ($plan['cut_open'] ?? false) === true;
+        $pose = match (true) {
+            $view === 'back' => 'seen from directly behind, standing straight',
+            $designed && $variant % count(self::POSES) === 0 => self::DESIGNED_POSE,
+            default => self::POSES[$variant % count(self::POSES)],
+        };
 
         $subject = match ($mode) {
             'mannequin' => "the {$garment} on an invisible ghost mannequin, full length from shoulders to hem with both sleeves fully visible, natural 3D volume, no visible mannequin, body or hanger",
@@ -195,6 +229,10 @@ class LookPrompt
             if ($view === 'back') {
                 $lines[] = 'BACK: '.(trim((string) ($plan['back_en'] ?? '')) ?: 'as in the back sketch').'.';
             }
+        } elseif ($designed) {
+            $lines[] = 'GARMENT — a couture design; its cut is the subject of the photograph. Build every line of it exactly as specified: '.trim((string) ($plan['construction_en'] ?? ''))
+                .' The first feature named is the hero and must be unmistakable at first glance. Show real pattern cutting: seams that shape the body, folds that start and end where they are described, and cloth that hangs with its true weight. '
+                .'Do not simplify it into a plain dress with a round neck, tight sleeves and a straight skirt.';
         } else {
             $lines[] = 'GARMENT: '.(trim((string) ($plan['construction_en'] ?? '')) ?: trim($request->prompt)).'.';
         }
@@ -216,7 +254,7 @@ class LookPrompt
             : 'Modest Saudi styling, as the design already is.';
 
         $lines[] = 'SETTING: '.$background.'; soft diffused key light from 45° with gentle fill so the fabric\'s texture and sparkle read clearly without blowing out; 85 mm lens at eye level.';
-        $lines[] = 'QUALITY: a finished, well-made garment with realistic seams and hem; a plain photograph with no text, logos, labels or watermark; no belts, trims, beads, jewellery or accessories that neither the sketch shows nor her words ask for.';
+        $lines[] = 'QUALITY: a finished, well-made garment with realistic seams and hem; a plain photograph with no text, logos, labels or watermark; no belts, trims, beads, jewellery or accessories that neither the sketch, the garment description nor her words include.';
 
         return implode("\n", $lines);
     }

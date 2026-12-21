@@ -4,12 +4,14 @@ namespace Tests\Feature;
 
 use App\Actions\Stores\CreateStore;
 use App\Jobs\GenerateDesigns;
+use App\Models\AiUsage;
 use App\Models\Design;
 use App\Models\DesignRequest;
 use App\Models\DesignRequestImage;
 use App\Models\Store;
 use App\Models\User;
 use App\Services\Design\DesignService;
+use App\Services\Design\LookPrompt;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\UploadedFile;
@@ -74,6 +76,32 @@ class LookStudioTest extends TestCase
             'presentation' => ['mode' => 'model', 'face' => 'cropped', 'background' => 'studio'],
             'back_view' => true, 'aspect_ratio' => '3:4', 'variants_count' => 2, ...$overrides,
         ];
+    }
+
+    public function test_a_cut_left_open_is_designed_and_a_cut_that_is_given_is_followed(): void
+    {
+        config(['mojo.ai.provider' => 'gemini', 'mojo.ai.gemini.api_key' => 'test-key', 'mojo.ai.gemini.text_model' => 'test-text']);
+        $plan = ['cut_open' => true, 'garment_en' => 'evening gown', 'title_ar' => 'فستان', 'construction_en' => 'A cape panel released from the right shoulder.', 'back_en' => '', 'fabric_en' => 'Ivory satin.',
+            'intent_en' => 'An evening gown.', 'modesty_changes' => [], 'colors' => [], 'pattern' => '', 'material' => '', 'style' => ''];
+        Http::fake(['*' => Http::response(['candidates' => [['content' => ['parts' => [['text' => json_encode($plan)]]]]]])]);
+        $looks = app(LookPrompt::class);
+        $request = DesignRequest::query()->create(['store_id' => $this->store->id, 'user_id' => $this->owner->id, 'type' => 'look', 'prompt' => 'فستان سهرة مبتكر', 'output_type' => 'mockup_model',
+            'aspect_ratio' => '3:4', 'variants_count' => 1, 'presentation' => ['mode' => 'model', 'face' => 'cropped', 'background' => 'studio', 'back_view' => false], 'status' => 'pending']);
+
+        $fabric = collect([new DesignRequestImage(['role' => 'fabric', 'path' => 'none.jpg'])]);
+        $open = $looks->plan($request, $this->store, $fabric);
+        $this->assertTrue($open['cut_open']);
+        $prompt = $looks->prompt($request, $open, $fabric, 'front', 0);
+        $this->assertStringContainsString('A cape panel released from the right shoulder. The first feature named is the hero', $prompt);
+        $this->assertStringContainsString(LookPrompt::DESIGNED_POSE, $prompt);
+
+        // A front sketch is the cut: it is followed, whatever the planner answered.
+        $sketch = collect([new DesignRequestImage(['role' => 'sketch_front', 'path' => 'none.jpg'])]);
+        $given = $looks->plan($request, $this->store, $sketch);
+        $this->assertFalse($given['cut_open']);
+        $prompt = $looks->prompt($request, $given, $sketch, 'front', 0);
+        $this->assertStringContainsString('source of truth for construction', $prompt);
+        $this->assertStringNotContainsString('hero', $prompt);
     }
 
     public function test_an_upload_is_kept_as_an_upright_jpeg_no_larger_than_2048(): void
@@ -199,7 +227,7 @@ class LookStudioTest extends TestCase
     public function test_an_over_budget_store_cannot_send_a_look(): void
     {
         $this->store->forceFill(['ai_monthly_budget' => 0.01])->save();
-        \App\Models\AiUsage::query()->create(['store_id' => $this->store->id, 'operation' => 'design', 'provider' => 'gemini', 'model' => 'x', 'cost' => 5, 'images' => 1]);
+        AiUsage::query()->create(['store_id' => $this->store->id, 'operation' => 'design', 'provider' => 'gemini', 'model' => 'x', 'cost' => 5, 'images' => 1]);
 
         $this->actingAs($this->owner)->post('/store/studio', $this->look([]))->assertSessionHasErrors('budget');
     }
