@@ -55,6 +55,8 @@ export type ChatConfig = {
     budgetExceeded: boolean;
     /** False in demo mode: replies and images are examples. */
     live: boolean;
+    /** An assistant that speaks; off, what is written is simply made. */
+    advice: boolean;
     bodyMax: number;
     userName: string;
     /** Text to start a new chat with, e.g. "design like this" from the competitors page. */

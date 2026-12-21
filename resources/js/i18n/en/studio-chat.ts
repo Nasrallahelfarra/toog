@@ -50,11 +50,11 @@ export const studioChat: typeof ar = {
     empty: {
         greeting: 'Hi {name}, what are we designing today?',
         greetingNoName: 'Hi, what are we designing today?',
-        hint: 'Say what you want, or send a sketch and a fabric photo. The assistant does the rest.',
+        hint: 'Say what you want, or send a sketch and a fabric photo. It is made as you describe it, right away.',
     },
 
     composer: {
-        label: 'Your message to the Toog assistant',
+        label: 'Describe the design',
         placeholder: 'Write your request or send an image…',
         send: 'Send',
         attach: 'Add an image',
@@ -70,12 +70,13 @@ export const studioChat: typeof ar = {
 
     thread: {
         stages: {
+            making: 'Starting the design…',
             thinking: 'Thinking…',
             reading: 'Reading the images…',
             reviewing: 'Checking what suits your store…',
             preparing: 'Preparing the reply…',
         },
-        unavailable: 'The assistant is unavailable right now. Try again shortly.',
+        unavailable: 'This is unavailable right now. Try again shortly.',
         retry: 'Try again',
         notSent: 'Not sent',
         discard: 'Delete the message',

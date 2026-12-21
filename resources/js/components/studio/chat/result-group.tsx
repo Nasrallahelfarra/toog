@@ -176,7 +176,7 @@ export function ResultGroup({ request }: { request: ChatRequest }) {
     const { t } = useI18n();
     const c = t.studioChat.results;
     const look = t.studio.look;
-    const { thread, say, locked } = useChat();
+    const { thread, say, locked, advice } = useChat();
     const [chosen, setChosen] = useState<number | null>(null);
     const slots = lookSlots(request);
     const labels = slotLabels(t, request, slots.length);
@@ -236,7 +236,7 @@ export function ResultGroup({ request }: { request: ChatRequest }) {
                                 slot={slot}
                                 caption={labels.caption(slot)}
                                 editLabel={labels.editLabel(slot)}
-                                selected={done.length > 1 && selected?.key === slot.key}
+                                selected={advice && done.length > 1 && selected?.key === slot.key}
                                 alone={slots.length === 1}
                                 onSelect={() => setChosen(slot.design?.id ?? null)}
                             />
@@ -247,7 +247,7 @@ export function ResultGroup({ request }: { request: ChatRequest }) {
                 </div>
             )}
 
-            {!generating && selected?.design && (
+            {advice && !generating && selected?.design && (
                 <div className="flex flex-wrap items-center gap-2">
                     {done.length > 1 && (
                         <div role="radiogroup" aria-label={c.nextFor} className="flex items-center gap-1.5">

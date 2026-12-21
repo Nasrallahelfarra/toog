@@ -39,6 +39,7 @@ class StudioTurn
         private readonly ChatActions $actions,
         private readonly DemoScript $demo,
         private readonly StoreAccess $access,
+        private readonly DirectPrompt $direct,
     ) {}
 
     /**
@@ -47,30 +48,38 @@ class StudioTurn
      */
     public function answer(StudioConversation $conversation, User $user, StudioMessage $ask, StudioMessage $reply): void
     {
+        // Without advice nothing is said back: what was written is made.
+        $advice = (bool) config('mojo.chat_advice');
+
         try {
             $store = $conversation->store;
             // The store's own sales are the owner's; staff get the market, the seasons and craft.
             // Shown to staff for now (store manager, 2026-11-29); MOJO_CHAT_STAFF_SALES=false hides it.
             $sales = config('mojo.chat_staff_sales') || ! $this->access->isStaffIn($store, $user);
-            $facts = $this->context->facts($store, $sales);
+            $facts = $advice ? $this->context->facts($store, $sales) : [];
             $pictures = $conversation->pictures()->get(['id', 'role', 'path', 'studio_message_id']);
             $designs = $conversation->designs()->get(['id', 'title', 'view', 'image_path']);
             $listed = $pictures->map(fn (DesignRequestImage $p) => ['id' => $p->id, 'role' => $p->role])->all();
             $sent = $pictures->where('studio_message_id', $ask->id)->map(fn (DesignRequestImage $p) => ['id' => $p->id, 'role' => $p->role])->values()->all();
 
+            $made = $designs->map(fn (Design $d) => ['id' => $d->id, 'title' => (string) $d->title, 'view' => (string) $d->view])->all();
+
             $result = $this->ai->chat(
                 operation: 'studio_chat',
                 store: $store,
-                system: $this->prompt->system($facts, $conversation, $listed, $designs->map(fn (Design $d) => ['id' => $d->id, 'title' => (string) $d->title, 'view' => (string) $d->view])->all(), $sales),
+                system: $advice ? $this->prompt->system($facts, $conversation, $listed, $made, $sales) : $this->direct->system($listed, $made),
                 turns: $this->turns($conversation, $ask, $pictures, $designs),
-                schema: $this->prompt->schema(),
-                demo: fn () => $this->demo->reply((string) $ask->body, $facts, $sent, $listed, $designs->modelKeys(), $conversation->brief),
+                schema: $advice ? $this->prompt->schema() : $this->direct->schema(),
+                demo: fn () => $advice
+                    ? $this->demo->reply((string) $ask->body, $facts, $sent, $listed, $designs->modelKeys(), $conversation->brief)
+                    : $this->direct->demo((string) $ask->body, $listed, $designs->modelKeys()),
                 userId: $user->id,
                 timeoutSeconds: self::TIMEOUT,
                 meta: ['conversation' => $conversation->id],
             );
 
-            $turn = $this->cleaner->clean($result->data, $facts, $pictures->pluck('role', 'id')->all(), $designs->modelKeys(), $conversation->brief, $sales);
+            $first = $conversation->messages()->where('role', StudioMessage::USER)->where('id', '<', $ask->id)->doesntExist();
+            $turn = $this->cleaner->clean($advice ? $result->data : $this->direct->turn($result->data, $ask, $sent, $first), $facts, $pictures->pluck('role', 'id')->all(), $designs->modelKeys(), $conversation->brief, $sales);
         } catch (Throwable $e) {
             if (! $e instanceof AiException) {
                 report($e);
@@ -81,10 +90,15 @@ class StudioTurn
         }
 
         $action = $turn['action'];
-        $starts = in_array($action['type'], ['generate', 'refine'], true) && $this->actions->mayStart($conversation, $action);
+        $makes = in_array($action['type'], ['generate', 'refine'], true);
+        $starts = $makes && ($advice ? $this->actions->mayStart($conversation, $action) : ! $this->actions->crowded($conversation));
+        if (! $advice) {
+            $turn['reply'] = $makes ? '' : __('studio_chat.describe_it');
+        }
+        $say = fn (string $note) => trim($turn['reply']."\n\n".$note);
 
         $reply->update([
-            'body' => $turn['reply'],
+            'body' => $turn['reply'] ?: null,
             'payload' => [
                 'bubbles' => $turn['bubbles'],
                 'quick_replies' => $turn['quick_replies'],
@@ -105,9 +119,9 @@ class StudioTurn
             ...(! $conversation->title_locked && $turn['title'] && $replies <= 2 ? ['title' => $turn['title']] : []),
         ]);
 
-        if (! $starts && in_array($action['type'], ['generate', 'refine'], true) && $this->actions->crowded($conversation)) {
-            // The reply says it began; it did not, and the designer is told why.
-            $reply->update(['body' => $turn['reply']."\n\n".__('studio_chat.generating_limit')]);
+        if (! $starts && $makes && $this->actions->crowded($conversation)) {
+            // It did not begin, and the designer is told why.
+            $reply->update(['body' => $say(__('studio_chat.generating_limit'))]);
         }
 
         if ($starts) {
@@ -115,10 +129,10 @@ class StudioTurn
                 $this->actions->start($conversation, $user, $reply);
             } catch (ChatActionException $e) {
                 // Said in the reply itself, where the designer is looking.
-                $reply->update(['body' => $turn['reply']."\n\n".$e->getMessage()]);
+                $reply->update(['body' => $say($e->getMessage())]);
             } catch (Throwable $e) {
                 report($e);
-                $reply->update(['body' => $turn['reply']."\n\n".__('studio_chat.action_failed')]);
+                $reply->update(['body' => $say(__('studio_chat.action_failed'))]);
             }
         }
     }

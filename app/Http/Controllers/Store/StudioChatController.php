@@ -69,6 +69,7 @@ class StudioChatController extends Controller
                 'limits' => ['total' => DesignRequestImage::MAX_TOTAL, 'roles' => DesignRequestImage::ROLES],
                 'budgetExceeded' => $store->aiBudgetExceeded(),
                 'live' => $ai->isLive(),
+                'advice' => (bool) config('mojo.chat_advice'),
                 'bodyMax' => self::BODY_MAX,
                 'userName' => $user->name,
                 // A description handed over from another page, e.g. "design like this".

@@ -53,6 +53,9 @@ export function AssistantMark({ pulsing }: { pulsing?: boolean }) {
 
 export function AssistantName() {
     const { t } = useI18n();
+    const { advice } = useChat();
+
+    if (!advice) return null;
 
     return (
         <div className="flex items-center gap-2">
@@ -65,9 +68,10 @@ export function AssistantName() {
 /** The assistant at work: its mark pulses beside a label that moves through the stages of a reply. */
 export function Thinking({ withImages }: { withImages: boolean }) {
     const { t } = useI18n();
+    const { advice } = useChat();
     const s = t.studioChat.thread.stages;
     const reduced = useReducedMotion();
-    const stages = withImages ? [s.thinking, s.reading, s.reviewing, s.preparing] : [s.thinking, s.reviewing, s.preparing];
+    const stages = !advice ? [s.making] : withImages ? [s.thinking, s.reading, s.reviewing, s.preparing] : [s.thinking, s.reviewing, s.preparing];
     const last = stages.length - 1;
     const [step, setStep] = useState(0);
 
@@ -79,7 +83,7 @@ export function Thinking({ withImages }: { withImages: boolean }) {
 
     return (
         <div className="flex min-h-7 items-center gap-2.5" role="status" aria-live="polite">
-            <AssistantMark pulsing />
+            {advice ? <AssistantMark pulsing /> : <Spinner className="text-muted-foreground" />}
             <AnimatePresence mode="wait" initial={false}>
                 <motion.span key={step} initial={reduced ? false : { opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={reduced ? undefined : { opacity: 0, y: -4 }} transition={{ duration: 0.2 }} className="text-muted-foreground text-sm">
                     {stages[Math.min(step, last)]}
@@ -193,7 +197,7 @@ export function AssistantMessage({
 }) {
     const { t } = useI18n();
     const c = t.studioChat.thread;
-    const { thread, locked } = useChat();
+    const { thread, locked, advice } = useChat();
 
     if (message.status === 'failed') {
         return (
@@ -221,8 +225,9 @@ export function AssistantMessage({
     // Answers offered beside a proposal («ولّد الصورة») are spent once it has been started.
     const spent = message.action?.type === 'propose' && message.action.executed;
     const quick = replies && !spent ? (message.quick_replies ?? []) : [];
-    // An edit the assistant could not start right away waits for one tap, like a proposal.
-    const waitingEdit = latest && message.action?.type === 'refine' && !message.action.executed;
+    // An edit that could not start right away waits for one tap, like a proposal; so does a new piece when there is no brief card to hold its button.
+    const waiting = latest && message.action?.executed === false ? message.action.type : null;
+    const waitingEdit = waiting === 'refine' || (!advice && waiting === 'propose');
     const confirming = thread.confirming === message.id;
 
     if (!body && bubbles.length === 0 && !cardBrief && quick.length === 0 && !waitingEdit) {
@@ -239,7 +244,7 @@ export function AssistantMessage({
                 <div className="space-y-1.5">
                     <Button type="button" variant="gold" className="h-11 px-5" disabled={locked || confirming || thread.crowded} onClick={() => void thread.confirm(message)}>
                         {confirming ? <Spinner /> : <WandSparkles className="size-4" />}
-                        {confirming ? c.applyingEdit : c.applyEdit}
+                        {waiting === 'propose' ? (confirming ? t.studioChat.brief.starting : t.studioChat.brief.start) : confirming ? c.applyingEdit : c.applyEdit}
                     </Button>
                     {thread.crowded && <p className="text-muted-foreground text-xs">{t.studioChat.brief.waitGeneration}</p>}
                 </div>

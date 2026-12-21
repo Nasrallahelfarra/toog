@@ -122,6 +122,10 @@ class LookPrompt
             $plan[$key] = is_string($plan[$key]) && isset($list[$plan[$key]]) ? $plan[$key] : null;
         }
         $plan['modesty_changes'] = array_values(array_filter((array) $plan['modesty_changes'], 'is_string'));
+        // Made as written: the studio chat changes nothing it was not asked to.
+        if ($request->studio_conversation_id && ! config('mojo.chat_advice')) {
+            $plan['modesty_changes'] = [];
+        }
 
         return $plan;
     }
@@ -212,7 +216,7 @@ class LookPrompt
             : 'Modest Saudi styling, as the design already is.';
 
         $lines[] = 'SETTING: '.$background.'; soft diffused key light from 45° with gentle fill so the fabric\'s texture and sparkle read clearly without blowing out; 85 mm lens at eye level.';
-        $lines[] = 'QUALITY: a finished, well-made garment with realistic seams and hem; a plain photograph with no text, logos, labels or watermark; no belts, trims, beads, jewellery or accessories the sketch does not show.';
+        $lines[] = 'QUALITY: a finished, well-made garment with realistic seams and hem; a plain photograph with no text, logos, labels or watermark; no belts, trims, beads, jewellery or accessories that neither the sketch shows nor her words ask for.';
 
         return implode("\n", $lines);
     }

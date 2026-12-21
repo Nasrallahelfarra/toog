@@ -92,6 +92,10 @@ class ChatPresenter
         $payload = $m->payload ?? [];
         $lost = $m->lost();
         $action = $payload['action'] ?? null;
+        // With advice switched off, notes given before it stay stored and are not shown.
+        if (! config('mojo.chat_advice')) {
+            $payload = [...$payload, 'bubbles' => [], 'quick_replies' => [], 'brief' => null];
+        }
 
         return [
             'id' => $m->id,
