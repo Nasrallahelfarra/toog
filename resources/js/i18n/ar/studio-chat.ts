@@ -50,11 +50,11 @@ export const studioChat = {
     empty: {
         greeting: 'أهلًا {name}، وش نصمّم اليوم؟',
         greetingNoName: 'أهلًا، وش نصمّم اليوم؟',
-        hint: 'اكتب ما تريد أو أرسل رسمة وصورة قماش، والباقي على المساعد.',
+        hint: 'اكتب ما تريد أو أرسل رسمة وصورة قماش، ونصمّمه كما وصفته فورًا.',
     },
 
     composer: {
-        label: 'رسالتك إلى مساعد طوق',
+        label: 'وصف التصميم',
         placeholder: 'اكتب طلبك أو أرسل صورة…',
         send: 'إرسال',
         attach: 'أضف صورة',
@@ -70,12 +70,13 @@ export const studioChat = {
 
     thread: {
         stages: {
+            making: 'نبدأ التصميم…',
             thinking: 'أفكّر…',
             reading: 'أقرأ الصور…',
             reviewing: 'أراجع ما يناسب متجرك…',
             preparing: 'أجهّز الرد…',
         },
-        unavailable: 'المساعد غير متاح الآن، جرّب بعد قليل.',
+        unavailable: 'تعذّر التنفيذ الآن، جرّب بعد قليل.',
         retry: 'أعد المحاولة',
         notSent: 'لم تُرسل',
         discard: 'احذف الرسالة',

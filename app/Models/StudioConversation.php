@@ -135,7 +135,7 @@ class StudioConversation extends Model
             'id' => $this->id,
             'title' => $this->title,
             'pinned' => $this->pinned_at !== null,
-            'brief' => $this->brief,
+            'brief' => config('mojo.chat_advice') ? $this->brief : null,
             'turn_pending' => $this->turnPending(),
         ];
     }

@@ -23,6 +23,7 @@
         <env name="MOJO_STORE_SECTIONS" value="all"/>
         <env name="MOJO_STUDIO_MODES" value="all"/>
         <env name="MOJO_STUDIO_UI" value="classic"/>
+        <env name="MOJO_CHAT_ADVICE" value="true"/>
         <env name="APIFY_TOKEN" value=""/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>

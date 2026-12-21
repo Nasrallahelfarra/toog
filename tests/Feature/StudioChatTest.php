@@ -339,6 +339,83 @@ class StudioChatTest extends TestCase
         $this->assertStringContainsString("(studio note: the photograph was made: design {$design->id})", $history);
     }
 
+    /**
+     * Connect a model that sorts requests for the studio without an assistant.
+     *
+     * @param  list<array<string, mixed>>  $answers
+     * @param  list<array<string, mixed>>  $seen
+     */
+    private function sorter(array $answers, array &$seen = []): void
+    {
+        config(['mojo.chat_advice' => false, 'mojo.ai.provider' => 'gemini', 'mojo.ai.gemini.api_key' => 'test-key', 'mojo.ai.gemini.text_model' => 'test-text']);
+        $this->app->forgetInstance(Ai::class);
+        Http::fake(function ($http) use (&$answers, &$seen) {
+            $seen[] = $http->data();
+            $answer = ['type' => 'none', 'prompt' => '', 'images' => [], 'mode' => 'model', 'face' => 'cropped', 'background' => 'studio', 'back_view' => false,
+                'variants' => 1, 'design_id' => 0, 'instruction' => '', 'seen' => '', 'title' => 'فستان', ...array_shift($answers)];
+
+            return Http::response(['candidates' => [['content' => ['parts' => [['text' => json_encode($answer)]]]]]]);
+        });
+    }
+
+    public function test_without_advice_what_is_written_is_made_word_for_word_and_nothing_is_said(): void
+    {
+        $seen = [];
+        $this->sorter([['type' => 'generate', 'prompt' => 'فستان مخمل كحلي فاخر بياقة دائرية وأكمام منفوخة',
+            // Whatever else the model volunteers is not shown.
+            'reply' => 'أقترح كمًّا أطول.', 'bubbles' => [['kind' => 'cut', 'title' => 'الكم', 'text' => 'أطول.', 'ref' => '', 'apply' => '']], 'quick_replies' => ['نعم']]], $seen);
+
+        $response = $this->say('فستان مخمل كحلي بدون أكمام')->assertOk()
+            ->assertJsonCount(3, 'messages')
+            ->assertJsonPath('messages.1.body', null)
+            ->assertJsonPath('messages.1.bubbles', [])
+            ->assertJsonPath('messages.1.quick_replies', [])
+            ->assertJsonPath('messages.1.brief', null)
+            ->assertJsonPath('conversation.brief', null)
+            ->assertJsonPath('messages.2.kind', 'generation');
+
+        $this->assertSame('فستان مخمل كحلي بدون أكمام', DesignRequest::query()->sole()->prompt);
+        Queue::assertPushed(GenerateDesigns::class, 1);
+        $this->assertStringNotContainsString('STORE FACTS', $seen[0]['systemInstruction']['parts'][0]['text']);
+        $this->actingAs($this->sara)->get('/store/studio/chat/'.$response->json('conversation.id'))
+            ->assertInertia(fn (Assert $page) => $page->where('chat.advice', false));
+    }
+
+    public function test_without_advice_a_picture_is_always_made_and_eight_images_need_no_tap(): void
+    {
+        $sketch = $this->upload('sketch_front');
+        $back = $this->upload('sketch_back');
+        $this->sorter([['type' => 'none'], ['type' => 'generate', 'prompt' => 'أربع نسخ', 'variants' => 4, 'back_view' => true, 'images' => ["{$back['id']}:sketch_back"]]]);
+
+        $id = $this->say('', ['images' => [$sketch]])->assertOk()->assertJsonCount(3, 'messages')->json('conversation.id');
+        $this->assertSame(['sketch_front'], DesignRequest::query()->sole()->images->pluck('role')->all());
+
+        $this->say('أربع نسخ مع الخلف', ['conversation_id' => $id, 'images' => [$back]])->assertOk()
+            ->assertJsonPath('messages.1.action.executed', true)
+            ->assertJsonPath('messages.2.request.slots', 8);
+    }
+
+    public function test_without_advice_a_change_edits_the_design_it_is_about(): void
+    {
+        Storage::disk('public')->put('designs/a.png', 'image');
+        [$older, $newer] = collect([1, 2])->map(fn (int $n) => Design::query()->create(['store_id' => $this->store->id, 'user_id' => $this->sara->id, 'variant' => 0, 'view' => 'front',
+            'title' => "فستان {$n}", 'image_path' => 'designs/a.png', 'output_type' => 'mockup_model', 'aspect_ratio' => '3:4', 'status' => 'draft']))->all();
+        $this->sorter([['type' => 'refine', 'design_id' => $newer->id, 'instruction' => 'Raise the collar; keep everything else unchanged']]);
+
+        $this->say('ارفع الياقة', ['design_id' => $older->id])->assertOk()
+            ->assertJsonPath('messages.1.body', null)
+            ->assertJsonPath('messages.2.request.parent.id', $older->id);
+    }
+
+    public function test_without_advice_a_message_with_no_piece_asks_for_a_description(): void
+    {
+        $this->sorter([['type' => 'none', 'prompt' => 'x']]);
+
+        $this->say('السلام عليكم')->assertOk()->assertJsonCount(2, 'messages')
+            ->assertJsonPath('messages.1.body', __('studio_chat.describe_it'));
+        $this->assertSame(0, DesignRequest::query()->count());
+    }
+
     public function test_a_failed_reply_is_kept_as_failed_and_can_be_asked_again(): void
     {
         $this->model([400, []]);

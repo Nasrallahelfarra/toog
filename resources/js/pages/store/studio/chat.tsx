@@ -223,6 +223,7 @@ function Workspace(props: ChatPageProps) {
 
     const context: ChatContextValue = {
         thread,
+        advice: chat.advice,
         locked,
         say,
         prefill,

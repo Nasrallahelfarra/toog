@@ -39,13 +39,13 @@ const entering = 'animate-in fade-in slide-in-from-bottom-1 duration-300 empty:h
  */
 export function Thread({ stick, empty }: { stick: ReturnType<typeof useStickToBottom>; empty: React.ReactNode }) {
     const { t } = useI18n();
-    const { thread } = useChat();
+    const { thread, advice } = useChat();
     const { messages, outbox, retrying, conversation } = thread;
     const liveBrief = conversation?.brief;
 
     /** The brief shown under a reply: the one its turn changed, or the current one under a proposal. */
     const cardOf = (message: ChatMessage): Brief | null => {
-        if (message.role !== 'assistant' || message.kind !== 'text') return null;
+        if (!advice || message.role !== 'assistant' || message.kind !== 'text') return null;
         if (hasBrief(message.brief)) return message.brief;
         if (message.action?.type === 'propose') return hasBrief(liveBrief) ? liveBrief : EMPTY_BRIEF;
 

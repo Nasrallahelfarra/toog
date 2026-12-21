@@ -54,6 +54,15 @@ return [
     'studio_ui' => env('MOJO_STUDIO_UI', 'chat'),
 
     /*
+    | Whether the studio chat has an assistant that speaks: notes, questions,
+    | suggestions and a design brief. Off (the owner's choice, 2026-12-21):
+    | what is written is made at once, exactly as written, and nothing is
+    | said back.
+    */
+
+    'chat_advice' => (bool) env('MOJO_CHAT_ADVICE', false),
+
+    /*
     | Whether the design assistant tells staff what the store's own sales
     | say (best sellers, the traits that sell), in words and never in
     | figures. On for now (store manager, 2026-11-29); false keeps it for
