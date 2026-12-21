@@ -105,6 +105,11 @@ class StudioTurn
             ...(! $conversation->title_locked && $turn['title'] && $replies <= 2 ? ['title' => $turn['title']] : []),
         ]);
 
+        if (! $starts && in_array($action['type'], ['generate', 'refine'], true) && $this->actions->crowded($conversation)) {
+            // The reply says it began; it did not, and the designer is told why.
+            $reply->update(['body' => $turn['reply']."\n\n".__('studio_chat.generating_limit')]);
+        }
+
         if ($starts) {
             try {
                 $this->actions->start($conversation, $user, $reply);
@@ -155,7 +160,7 @@ class StudioTurn
         $shown = [];
         foreach ($pictures->where('studio_message_id', $ask->id) as $picture) {
             if ($image = InlineImage::fromDisk($picture->path, self::PICTURE_SIDE)) {
-                $shown[] = [...$image, 'label' => "Picture {$picture->id}, labelled by the designer as {$picture->role}:"];
+                $shown[] = [...$image, 'label' => "Picture {$picture->id}, guessed by the upload as {$picture->role}:"];
             }
         }
         if ($ask->design_id && ($design = $designs->firstWhere('id', $ask->design_id)) && ($image = InlineImage::fromDisk($design->image_path, self::PICTURE_SIDE))) {

@@ -148,6 +148,22 @@ class TurnCleanerTest extends TestCase
         $this->assertSame('none', $edit(['design_id' => 5, 'instruction' => ''], [5])['type']);
     }
 
+    public function test_the_studios_own_ids_are_not_shown(): void
+    {
+        $turn = $this->clean([
+            'reply' => 'نفّذت الرسمة 34 على القماش رقم 37 بذيل 34 سم.',
+            'seen' => 'القماش 37: جاكار.',
+            'brief' => ['notes' => 'مستوحى من الرسم 34 والقماش 37، وخامة 370'],
+            'action' => ['type' => 'generate', 'prompt' => 'فستان من صورة 37', 'images' => ['34:sketch_front', '37:fabric']],
+        ], [34 => 'sketch_front', 37 => 'fabric']);
+
+        $this->assertSame('نفّذت الرسمة على القماش بذيل 34 سم.', $turn['reply']);
+        $this->assertSame('مستوحى من الرسم والقماش، وخامة 370', $turn['brief']['notes']);
+        $this->assertSame('القماش 37: جاكار.', $turn['seen']);
+        $this->assertSame('فستان من صورة', $turn['action']['prompt']);
+        $this->assertCount(2, $turn['action']['images']);
+    }
+
     public function test_a_turn_without_a_reply_fails(): void
     {
         $this->expectException(AiException::class);

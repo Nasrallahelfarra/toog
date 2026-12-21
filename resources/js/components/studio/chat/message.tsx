@@ -2,7 +2,6 @@ import { AlertTriangle, RefreshCw, RotateCw, WandSparkles, X } from 'lucide-reac
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import AppLogoIcon from '@/components/app-logo-icon';
-import type { LookRole } from '@/components/studio/look/types';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/hooks/use-i18n';
@@ -90,13 +89,12 @@ export function Thinking({ withImages }: { withImages: boolean }) {
     );
 }
 
-type BubbleImage = { key: string; url: string; role: string; viewer: string | null };
+type BubbleImage = { key: string; url: string; viewer: string | null };
 
 /** The user's side of the thread: a soft bubble at the inline end, pictures above the words. */
 function UserBubble({ body, images, sending, children }: { body: string | null; images: BubbleImage[]; sending?: boolean; children?: React.ReactNode }) {
     const { t } = useI18n();
     const { openImage } = useChat();
-    const roles = t.studio.look.roles;
 
     return (
         <div className="flex flex-col items-end gap-1.5">
@@ -104,7 +102,7 @@ function UserBubble({ body, images, sending, children }: { body: string | null; 
                 {images.length > 0 && (
                     <ul className="grid w-56 max-w-full grid-cols-2 gap-1.5">
                         {images.map((image) => {
-                            const picture = <img src={image.url} alt={roles[image.role as LookRole] ?? ''} loading="lazy" draggable={false} className="size-full object-cover" />;
+                            const picture = <img src={image.url} alt="" loading="lazy" draggable={false} className="size-full object-cover" />;
                             const viewer = image.viewer;
 
                             return (
@@ -115,9 +113,6 @@ function UserBubble({ body, images, sending, children }: { body: string | null; 
                                         </button>
                                     ) : (
                                         picture
-                                    )}
-                                    {roles[image.role as LookRole] && (
-                                        <span className="pointer-events-none absolute start-1 bottom-1 max-w-[calc(100%-0.5rem)] truncate rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] leading-4 font-medium text-white">{roles[image.role as LookRole]}</span>
                                     )}
                                 </li>
                             );
@@ -136,7 +131,7 @@ function UserBubble({ body, images, sending, children }: { body: string | null; 
 }
 
 export function UserMessage({ message }: { message: ChatMessage }) {
-    return <UserBubble body={message.body} images={(message.images ?? []).map((image) => ({ key: String(image.id), url: image.url, role: image.role, viewer: attachmentKey(message.id, image.id) }))} />;
+    return <UserBubble body={message.body} images={(message.images ?? []).map((image) => ({ key: String(image.id), url: image.url, viewer: attachmentKey(message.id, image.id) }))} />;
 }
 
 /** A message on its way, or one that never left: the words stay, with a way to send them again. */
@@ -147,7 +142,7 @@ export function OutgoingBubble({ message }: { message: OutgoingMessage }) {
     const failed = message.status === 'failed';
 
     return (
-        <UserBubble body={message.body} sending={!failed} images={message.attachments.map((image) => ({ key: image.key, url: image.preview, role: image.role, viewer: null }))}>
+        <UserBubble body={message.body} sending={!failed} images={message.attachments.map((image) => ({ key: image.key, url: image.preview, viewer: null }))}>
             {failed && (
                 <div className="text-danger flex flex-wrap items-center justify-end gap-x-1 text-xs" role="alert">
                     <AlertTriangle className="size-3.5 shrink-0" />

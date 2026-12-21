@@ -50,13 +50,7 @@ export const studioChat = {
     empty: {
         greeting: 'أهلًا {name}، وش نصمّم اليوم؟',
         greetingNoName: 'أهلًا، وش نصمّم اليوم؟',
-        hint: 'أرسل رسمة أو صورة خامة، أو اسألني عن السوق.',
-        starters: {
-            sketch: 'عندي رسمة وقماش',
-            analyse: 'حلّل هذا التصميم',
-            collection: 'اقترح لي تشكيلة للموسم القادم',
-            trending: 'وش الرائج الآن؟',
-        },
+        hint: 'اكتب ما تريد أو أرسل رسمة وصورة قماش، والباقي على المساعد.',
     },
 
     composer: {
@@ -142,10 +136,6 @@ export const studioChat = {
         start: 'ابدأ التوليد',
         starting: 'نبدأ التوليد…',
         started: 'بدأ التوليد',
-        options: 'غيّر الخيارات',
-        count: 'عدد الصور',
-        presentation: 'طريقة العرض',
-        face: 'الوجه',
         waitGeneration: 'انتظر اكتمال الصور الحالية أولًا.',
         failed: 'تعذّر بدء التوليد، أعد المحاولة.',
     },
