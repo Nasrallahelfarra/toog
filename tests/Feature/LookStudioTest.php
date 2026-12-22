@@ -104,6 +104,26 @@ class LookStudioTest extends TestCase
         $this->assertStringNotContainsString('hero', $prompt);
     }
 
+    public function test_a_garment_to_develop_from_becomes_different_pieces_of_one_collection(): void
+    {
+        config(['mojo.ai.provider' => 'gemini', 'mojo.ai.gemini.api_key' => 'test-key', 'mojo.ai.gemini.text_model' => 'test-text']);
+        $plan = ['cut_open' => true, 'garment_en' => 'abaya', 'title_ar' => 'عباية', 'construction_en' => 'A diagonal embroidered band.', 'back_en' => '', 'fabric_en' => '',
+            'designs_en' => ['A diagonal embroidered band.', 'Wide embroidered cuffs.', 'An embroidered yoke.'], 'intent_en' => '', 'modesty_changes' => [], 'colors' => [], 'pattern' => '', 'material' => '', 'style' => ''];
+        Http::fake(['*' => Http::response(['candidates' => [['content' => ['parts' => [['text' => json_encode($plan)]]]]]])]);
+        $looks = app(LookPrompt::class);
+        $request = DesignRequest::query()->create(['store_id' => $this->store->id, 'user_id' => $this->owner->id, 'type' => 'look', 'prompt' => 'منتجات للعيد من هذا', 'output_type' => 'mockup_model',
+            'aspect_ratio' => '3:4', 'variants_count' => 3, 'presentation' => ['mode' => 'model', 'face' => 'cropped', 'background' => 'studio', 'back_view' => false], 'status' => 'pending']);
+        $inspiration = collect([new DesignRequestImage(['role' => 'inspiration', 'path' => 'none.jpg'])]);
+
+        $made = $looks->plan($request, $this->store, $inspiration);
+        foreach (['A diagonal embroidered band.', 'Wide embroidered cuffs.', 'An embroidered yoke.'] as $variant => $construction) {
+            $prompt = $looks->prompt($request, $made, $inspiration, 'front', $variant);
+            $this->assertStringContainsString("specified: {$construction}", $prompt);
+            $this->assertStringContainsString('the result must not look like a copy of it', $prompt);
+        }
+        $this->assertStringContainsString('Never reproduce this garment', $looks->references($inspiration, 'front')[0]['label']);
+    }
+
     public function test_an_upload_is_kept_as_an_upright_jpeg_no_larger_than_2048(): void
     {
         $response = $this->actingAs($this->owner)->post('/store/studio/uploads', [

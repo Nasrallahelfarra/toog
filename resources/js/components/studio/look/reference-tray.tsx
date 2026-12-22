@@ -16,7 +16,7 @@ let sequence = 0;
 const nextKey = () => `img-${Date.now()}-${++sequence}`;
 
 export function countRoles(items: TrayItem[], except?: string) {
-    const counts: Record<LookRole, number> = { sketch_front: 0, sketch_back: 0, fabric: 0, detail: 0 };
+    const counts: Record<LookRole, number> = { sketch_front: 0, sketch_back: 0, fabric: 0, detail: 0, inspiration: 0 };
     items.forEach((item) => item.key !== except && counts[item.role]++);
 
     return counts;

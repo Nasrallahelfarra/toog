@@ -28,6 +28,8 @@ class LookPrompt
         'sketch_back' => 'BACK SKETCH — the same garment seen from behind. Use it for the back construction only.',
         'fabric' => 'FABRIC SWATCH — a close-up photo of the textile the whole garment is made of. Use it for the material only.',
         'detail' => 'DETAIL — a close-up of an embellishment or finishing the garment must show. Use it for that detail only.',
+        'inspiration' => 'INSPIRATION — an existing garment the new design develops from. Take from it ONLY its embroidery or motif, its technique and its colours. '
+            .'The garment you photograph is a different design: its own silhouette, neckline, sleeves and placement of the decoration, as described below. Never reproduce this garment.',
     ];
 
     /** The pose of each image of a look; nothing else changes between them. */
@@ -51,7 +53,7 @@ class LookPrompt
      */
     private const DESIGN_BRIEF = <<<'TXT'
 WHO DECIDES THE CUT
-- cut_open: true when there is no front sketch and her words leave the shape of the garment to you: she names only the garment, its occasion, fabric or colour, or asks for something innovative, beautiful, luxurious or different. false when there is a front sketch, or when she names the shape herself (two or more of: silhouette, neckline, sleeves, waist, length).
+- cut_open: true when there is no front sketch and an INSPIRATION picture is given (an existing garment to develop from), or when there is no front sketch and her words leave the shape of the garment to you: she names only the garment, its occasion, fabric or colour, or asks for something innovative, beautiful, luxurious or different. false when there is a front sketch, or when she names the shape herself (two or more of: silhouette, neckline, sleeves, waist, length).
 - When cut_open is false, build exactly what is sketched or written. For what she left out take the quietest choice that belongs with it, and add no feature of your own.
 - When cut_open is true you are the couturier, and construction_en is YOUR design. Whatever she did write still stands and is never contradicted. Design it like this:
   1. One idea. Choose a single hero feature that makes the dress recognisable from across the room, and let everything else be calm around it. Never two competing features.
@@ -59,7 +61,9 @@ WHO DECIDES THE CUT
   3. Cut it, do not describe a mood. Say where each line begins and ends: from which shoulder, side or seam the drape starts, where it is caught, how it falls, how deep the folds are; how the bodice is seamed to the body; where the waist sits; how the skirt opens (from the hip, from the knee, in godets), and its length or train; the head, volume and cuff of the sleeve. No words such as elegant, innovative, luxurious.
   4. Flattering proportion: a defined or lengthened waist, a clean shoulder, a long vertical line, volume in one place only (the sleeve, the shoulder or the skirt), a hem that touches the floor for evening.
   5. Worn by a Saudi woman to a real occasion: covered, opaque and easy to move in, and never plain because of it; cover with design (a cape sleeve, a draped high neck, a long fluted cuff) instead of a basic jersey-like sleeve.
-  6. Not the default. The dress everyone draws (round or bateau neck, long tight sleeves, gathers around the waist, straight skirt) is a failure. So is anything costume-like, or a pile of ruffles, bows and slits.
+  6. Developing from an INSPIRATION: it is someone's finished garment, never to be redrawn. Keep its DNA (the motifs, technique, palette and richness of its embroidery) and build a new garment around it: another silhouette, another neckline and sleeve, and the embroidery placed differently (a yoke, a plastron down the front, sleeve bands, a hem border, a panel on one side), set against the plain fabric she asks for. Every design you make, the first included, drops the inspiration's silhouette and its layout of decoration: if it has a full-length central panel, cape or slit sleeves, or a particular neckline, none of yours repeats them. Seen side by side, each must read as a different piece of one house.
+  7. Ramadan and Eid: the forms women buy are the jalabiya, the kaftan, the farwa or bisht-inspired outer layer, the long open abaya and the flowing evening dress; rich yet comfortable for long evenings and visits, roomy enough to sit in a majlis, sleeves that move. Embroidery in gold, silver or tone-on-tone thread placed with restraint; deep jewel colours, ivory, sand and black.
+  8. Not the default. The dress everyone draws (round or bateau neck, long tight sleeves, gathers around the waist, straight skirt) is a failure. So is anything costume-like, or a pile of ruffles, bows and slits.
 TXT;
 
     private const BACKGROUNDS = [
@@ -92,7 +96,7 @@ TXT;
 
         $words = trim($request->prompt);
         $fallback = fn () => [
-            'cut_open' => false, 'garment_en' => 'a garment', 'title_ar' => '', 'construction_en' => $words, 'back_en' => '', 'fabric_en' => '',
+            'cut_open' => false, 'designs_en' => [], 'garment_en' => 'a garment', 'title_ar' => '', 'construction_en' => $words, 'back_en' => '', 'fabric_en' => '',
             'intent_en' => $words, 'modesty_changes' => [], 'colors' => [], 'pattern' => null, 'material' => null, 'style' => null,
         ];
 
@@ -104,12 +108,14 @@ TXT;
             implode("\n", [
                 'Pictures, in order: '.($order ? implode('; ', $order) : 'none').'.',
                 'The merchant wrote (Arabic or English): «'.$words.'»',
+                'Designs to make: '.max(1, min(4, $request->variants_count)).'.',
                 self::DESIGN_BRIEF,
                 'Return:',
                 '- cut_open: as above.',
                 '- garment_en: what the garment is, in a few words (e.g. "long fitted evening dress").',
                 '- title_ar: the same as a short Arabic product title, 2–5 words (e.g. "فستان سهرة طويل بأكمام منفوخة").',
                 '- construction_en: the FRONT: silhouette and fit, neckline, sleeves and cuffs, waist, length and hem, seams, panels and drape. At most 80 words, as sketched or as she wrote it; when cut_open, your design in 90 to 130 words, beginning with its hero feature.',
+                '- designs_en: when cut_open and more than one design is to be made, one construction per design, written like construction_en, the first being construction_en itself: different pieces of ONE collection (another garment type or silhouette and another placement of the decoration each time; the same fabric, palette and DNA). [] otherwise.',
                 '- back_en: at most 40 words on the back as sketched, or "" when there is no back sketch.',
                 '- fabric_en: at most 60 words describing the fabric photos: 2–4 base colours with hex, the motif in words and its scale on a body in cm, sheen, sequins or beads and their density, sheer or opaque. "" when there is no fabric photo; then take the fabric from her words.',
                 '- intent_en: her request in one English sentence.',
@@ -125,6 +131,7 @@ TXT;
                     'garment_en' => ['type' => 'string'],
                     'title_ar' => ['type' => 'string'],
                     'construction_en' => ['type' => 'string'],
+                    'designs_en' => ['type' => 'array', 'items' => ['type' => 'string']],
                     'back_en' => ['type' => 'string'],
                     'fabric_en' => ['type' => 'string'],
                     'intent_en' => ['type' => 'string'],
@@ -135,7 +142,7 @@ TXT;
                     'material' => ['type' => 'string'],
                     'style' => ['type' => 'string'],
                 ],
-                'required' => ['cut_open', 'garment_en', 'title_ar', 'construction_en', 'back_en', 'fabric_en', 'intent_en', 'modesty_changes', 'colors', 'pattern', 'material', 'style'],
+                'required' => ['cut_open', 'garment_en', 'title_ar', 'construction_en', 'designs_en', 'back_en', 'fabric_en', 'intent_en', 'modesty_changes', 'colors', 'pattern', 'material', 'style'],
             ],
             $fallback,
             $inline,
@@ -150,6 +157,7 @@ TXT;
         }
         // A front sketch is a cut already decided, whatever the planner says.
         $plan['cut_open'] = $plan['cut_open'] === true && ! $images->contains('role', 'sketch_front');
+        $plan['designs_en'] = $plan['cut_open'] ? array_values(array_filter((array) $plan['designs_en'], fn ($d) => is_string($d) && trim($d) !== '')) : [];
         $plan['modesty_changes'] = array_values(array_filter((array) $plan['modesty_changes'], 'is_string'));
         // Made as written: the studio chat changes nothing it was not asked to.
         if ($request->studio_conversation_id && ! config('mojo.chat_advice')) {
@@ -200,13 +208,17 @@ TXT;
         $presentation = $request->presentation ?? [];
         $mode = $presentation['mode'] ?? 'model';
         $hasSketch = $images->contains(fn ($i) => str_starts_with($i->role, 'sketch_'));
+        $hasInspiration = $images->contains('role', 'inspiration');
         $hasFabric = $images->contains('role', 'fabric');
         $garment = trim((string) ($plan['garment_en'] ?? '')) ?: 'the garment';
         $background = self::BACKGROUNDS[$presentation['background'] ?? 'studio'] ?? self::BACKGROUNDS['studio'];
         $designed = ($plan['cut_open'] ?? false) === true;
+        // Several designs of one collection: each image is its own piece, shown the same way.
+        $collection = count($plan['designs_en'] ?? []) > 1;
+        $construction = $collection ? ($plan['designs_en'][$variant % count($plan['designs_en'])]) : (string) ($plan['construction_en'] ?? '');
         $pose = match (true) {
             $view === 'back' => 'seen from directly behind, standing straight',
-            $designed && $variant % count(self::POSES) === 0 => self::DESIGNED_POSE,
+            $designed && ($collection || $variant % count(self::POSES) === 0) => self::DESIGNED_POSE,
             default => self::POSES[$variant % count(self::POSES)],
         };
 
@@ -230,11 +242,16 @@ TXT;
                 $lines[] = 'BACK: '.(trim((string) ($plan['back_en'] ?? '')) ?: 'as in the back sketch').'.';
             }
         } elseif ($designed) {
-            $lines[] = 'GARMENT — a couture design; its cut is the subject of the photograph. Build every line of it exactly as specified: '.trim((string) ($plan['construction_en'] ?? ''))
+            $lines[] = 'GARMENT — a couture design; its cut is the subject of the photograph. Build every line of it exactly as specified: '.trim($construction)
                 .' The first feature named is the hero and must be unmistakable at first glance. Show real pattern cutting: seams that shape the body, folds that start and end where they are described, and cloth that hangs with its true weight. '
                 .'Do not simplify it into a plain dress with a round neck, tight sleeves and a straight skirt.';
         } else {
             $lines[] = 'GARMENT: '.(trim((string) ($plan['construction_en'] ?? '')) ?: trim($request->prompt)).'.';
+        }
+
+        if ($hasInspiration) {
+            $lines[] = 'INSPIRATION — the inspiration photo is another garment: take its embroidery motifs, technique and colours onto THIS design, placed as described above. '
+                .'Its silhouette, neckline, sleeves, cape and layout must NOT appear; the result must not look like a copy of it.';
         }
 
         if ($hasFabric) {
