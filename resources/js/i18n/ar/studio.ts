@@ -226,6 +226,7 @@ export const studio = {
             sketch_back: 'رسمة خلفية',
             fabric: 'خامة',
             detail: 'تطريز وتفاصيل',
+            inspiration: 'إلهام',
         },
         composer: {
             heading: 'فكرة حرة',

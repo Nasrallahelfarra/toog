@@ -1,11 +1,11 @@
 import type { DesignItem } from '@/components/evaluation/types';
 
-export type LookRole = 'sketch_front' | 'sketch_back' | 'fabric' | 'detail';
+export type LookRole = 'sketch_front' | 'sketch_back' | 'fabric' | 'detail' | 'inspiration';
 
 /** The order thumbnails are shown and sent in. */
-export const ROLE_ORDER: LookRole[] = ['sketch_front', 'sketch_back', 'fabric', 'detail'];
+export const ROLE_ORDER: LookRole[] = ['sketch_front', 'sketch_back', 'fabric', 'detail', 'inspiration'];
 
-export const DEFAULT_LIMITS: LookLimits = { total: 6, roles: { sketch_front: 1, sketch_back: 1, fabric: 3, detail: 2 } };
+export const DEFAULT_LIMITS: LookLimits = { total: 6, roles: { sketch_front: 1, sketch_back: 1, fabric: 3, detail: 2, inspiration: 2 } };
 
 export type LookLimits = { total: number; roles: Record<LookRole, number> };
 

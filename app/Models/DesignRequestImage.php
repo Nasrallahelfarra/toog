@@ -29,8 +29,11 @@ use Illuminate\Support\Facades\Storage;
 #[Fillable(['store_id', 'user_id', 'design_request_id', 'studio_message_id', 'role', 'position', 'path', 'width', 'height', 'original_name'])]
 class DesignRequestImage extends Model
 {
-    /** Roles in the order they are shown and sent, with how many of each. */
-    public const ROLES = ['sketch_front' => 1, 'sketch_back' => 1, 'fabric' => 3, 'detail' => 2];
+    /**
+     * Roles in the order they are shown and sent, with how many of each. An
+     * inspiration is a photo of a finished garment to develop from, never to copy.
+     */
+    public const ROLES = ['sketch_front' => 1, 'sketch_back' => 1, 'fabric' => 3, 'detail' => 2, 'inspiration' => 2];
 
     public const MAX_TOTAL = 6;
 

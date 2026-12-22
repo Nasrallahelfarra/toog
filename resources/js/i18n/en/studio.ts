@@ -226,6 +226,7 @@ export const studio: typeof ar = {
             sketch_back: 'Back sketch',
             fabric: 'Fabric',
             detail: 'Embroidery & details',
+            inspiration: 'Inspiration',
         },
         composer: {
             heading: 'Free idea',
